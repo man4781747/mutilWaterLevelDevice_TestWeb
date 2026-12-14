@@ -47,9 +47,7 @@
             <div class="device-warning" v-if="DeviceInfoList[name]['waring'] !== undefined">
               <template v-if="hasWarning(DeviceInfoList[name]['waring'])">
                 <span class="small text-danger me-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>1 小時內錯誤</span>
-                <template v-for="bit of errorCodeBits" :key="bit.name">
-                  <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle fw-medium" v-if="DeviceInfoList[name]['waring'][bit.name]" :title="bit.name">{{ bit.label }}</span>
-                </template>
+                <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle fw-medium" v-for="flag of DeviceInfoList[name]['waring']" :key="flag.key" :title="flag.name">{{ flag.label }}</span>
               </template>
               <span class="small text-success" v-else><i class="fa-solid fa-circle-check me-1"></i>1 小時內沒有錯誤</span>
             </div>
@@ -241,6 +239,7 @@ import { TitleComponent, TooltipComponent, LegendComponent, GridComponent, DataZ
 import { CanvasRenderer } from 'echarts/renderers'
 import { parseApiTime, taiwanFormat, formatTaiwanDateTime, taiwanDate, taiwanDayRange } from '../../assets/TaiwanTime.js'
 import DeviceSelect from '../../components/DeviceSelect.vue'
+import { errorFlags, mergeFlags, chartRows } from '../../constants/errorCodes.js'
 
 echarts.use([LineChart, ScatterChart, CustomChart, TitleComponent, TooltipComponent, LegendComponent, GridComponent, DataZoomComponent, ToolboxComponent, CanvasRenderer])
 
@@ -252,63 +251,7 @@ const GAP_SERIES_ID = '__gap'
 const RESET_ICON = 'path://M512 160a352 352 0 1 0 352 352h-80a272 272 0 1 1-80-192.4L608 416h256V160l-90.5 90.5A351 351 0 0 0 512 160z'
 echarts.connect(CHART_GROUP)
 
-// ErrorCode 位元定義（裝置資訊 byte 12～17 → errorcode_0～5）。
-// 名稱採韌體「ErrorCode 擴充提案」的新名稱（D-128），位置與 specs/error-code.md 一致；
-// label 是實際的寫入條件，要同時符合韌體 0.0.x 與 0.1.0。
-// byte 15～17（errorcode_3～5）是韌體 0.1.0 起的新位元，舊韌體一律為 0。
-// 不列出：保留位元（byte 14 bit 7、byte 17 bit 5～7、byte 18）、沒有寫入點的 SleepBoundarySkipped（byte 17 bit 0）。
-const ERROR_CODE_BITS = [
-  { name: 'DeviceStart',               byte: 0, mask: 0b00000001, label: '非 Timer 喚醒（重開機）' },
-  { name: 'RTC_Reset',                 byte: 0, mask: 0b00000010, label: '校時偏差超過 600 秒' },
-  { name: 'IOT_AtNoResponse',          byte: 0, mask: 0b00000100, label: '數據機無 AT 回應' },
-  { name: 'IOT_SignalFail',            byte: 0, mask: 0b00001000, label: '讀不到訊號強度' },
-  { name: 'IOT_NetFlowRetryExhausted', byte: 0, mask: 0b00010000, label: '連網流程 3 次都失敗，沒有送出資料' },
-  { name: 'SD_InitFail',               byte: 0, mask: 0b00100000, label: '開機時 SD 卡初始化失敗' },
-  { name: 'DataAbandonByAge',          byte: 0, mask: 0b01000000, label: '待傳資料過舊或過多，被刪除' },
-  { name: 'ErrorCodeFileRebuilt',      byte: 0, mask: 0b10000000, label: 'ErrorCode 紀錄檔重建' },
-  { name: 'DataAbandonByServerReject', byte: 1, mask: 0b00000001, label: '伺服器多次拒收，資料被刪除' },
-  { name: 'IOT_IpOrCpsiFail',          byte: 1, mask: 0b00000010, label: '拿不到 IP 或讀不到 CPSI' },
-  { name: 'IOT_NetRegisterFail',       byte: 1, mask: 0b00000100, label: '網路註冊、APN 設定或 GPS 失敗' },
-  { name: 'IOT_HttpRetryExhausted',    byte: 1, mask: 0b00001000, label: 'HTTP 3 次都失敗，放棄上傳' },
-  { name: 'IOT_UploadAnyFail',         byte: 1, mask: 0b00010000, label: '上傳過程有失敗' },
-  { name: 'IOT_HttpInitFail',          byte: 1, mask: 0b00100000, label: 'HTTP 初始化失敗' },
-  { name: 'IOT_Modem600NotHttp',       byte: 1, mask: 0b01000000, label: '數據機回報 600' },
-  { name: 'IOT_LocalFileLenFail',      byte: 1, mask: 0b10000000, label: '待傳檔案長度錯誤' },
-  { name: 'IOT_Server598',             byte: 2, mask: 0b00000001, label: '伺服器回覆 598（校驗錯誤）' },
-  { name: 'IOT_Server599',             byte: 2, mask: 0b00000010, label: '伺服器回覆 599（長度錯誤）' },
-  { name: 'IOT_Server597',             byte: 2, mask: 0b00000100, label: '伺服器回覆 597（解析失敗）' },
-  { name: 'IOT_HttpActionTimeout',     byte: 2, mask: 0b00001000, label: 'HTTP 等不到結果' },
-  { name: 'IOT_ResponseAllocFail',     byte: 2, mask: 0b00010000, label: '回應記憶體配置失敗' },
-  { name: 'IOT_OtherFail',             byte: 2, mask: 0b00100000, label: '其他上傳失敗' },
-  { name: 'IOT_FileOpenOrMoveFail',    byte: 2, mask: 0b01000000, label: '檔案開啟或搬移失敗' },
-  { name: 'SD_RuntimeWriteFail',       byte: 3, mask: 0b00000001, label: '清醒中 SD 寫入失敗' },
-  { name: 'SD_DegradedMode',           byte: 3, mask: 0b00000010, label: 'SD 降級模式（資料暫存 LittleFS）' },
-  { name: 'WakeTimeLimitHit',          byte: 3, mask: 0b00000100, label: '清醒時間到期，強制休眠' },
-  { name: 'SubtaskTimeout',            byte: 3, mask: 0b00001000, label: '採樣或感測工作逾時' },
-  { name: 'RTC_Untrusted',             byte: 3, mask: 0b00010000, label: '開機時 RTC 時間不可信' },
-  { name: 'RestartDegraded',           byte: 3, mask: 0b00100000, label: '連續異常重啟，降級運作' },
-  { name: 'TaskCreateFail',            byte: 3, mask: 0b01000000, label: '工作建立失敗（記憶體不足）' },
-  { name: 'TempFileCleaned',           byte: 3, mask: 0b10000000, label: '清除上次中斷的暫存檔' },
-  { name: 'GPS_CommandFail',           byte: 4, mask: 0b00000001, label: 'GPS 啟動指令失敗' },
-  { name: 'GPS_Timeout',               byte: 4, mask: 0b00000010, label: 'GPS 10 分鐘定不到' },
-  { name: 'GPS_ManualSkip',            byte: 4, mask: 0b00000100, label: 'GPS 定位被手動略過' },
-  { name: 'ServerTimeRejected',        byte: 4, mask: 0b00001000, label: '伺服器時間不合理，沒有校時' },
-  { name: 'ModemNetworkError',         byte: 4, mask: 0b00010000, label: '數據機回報 601（網路錯誤）' },
-  { name: 'UploadRetryExhausted',      byte: 4, mask: 0b00100000, label: '3 次上傳都失敗，資料留到下次' },
-  { name: 'ConfigFieldDefaulted',      byte: 4, mask: 0b01000000, label: '設定檔欄位改用預設值' },
-  { name: 'ConfigWriteFail',           byte: 4, mask: 0b10000000, label: '設定檔寫入失敗' },
-  { name: 'ModemDnsError',             byte: 5, mask: 0b00000010, label: '數據機回報 603（DNS 錯誤）' },
-  { name: 'PreopenAbandoned',          byte: 5, mask: 0b00000100, label: '放棄濁度預開' },
-  { name: 'SleepCountdownCapped',      byte: 5, mask: 0b00001000, label: '休眠倒數超過上限，被截短' },
-  { name: 'ForcedKillInLock',          byte: 5, mask: 0b00010000, label: '強制結束持鎖中的工作' },
-  { name: 'DataAbandonByBufferFull',   byte: 5, mask: 0b00100000, label: 'SD 失效期間暫存超過 20 筆，刪除最舊資料' },
-]
-
-/** 把 errorcode_0～5 轉成 { 位元名稱: 是否設定 }。API 沒有回傳的 byte 當作 0。 */
-function decodeErrorCode(data) {
-  const errorCode = [0, 1, 2, 3, 4, 5].map(i => Number(data['errorcode_' + i]) || 0)
-  return Object.fromEntries(ERROR_CODE_BITS.map(bit => [bit.name, (errorCode[bit.byte] & bit.mask) !== 0]))
-}
+// ErrorCode 位元表與解讀在 src/constants/errorCodes.js（依每一列的 firmware_version 選舊布局或 v3 布局）
 
 // 機台卡片的電壓與訊號分級：4 級，數值 ≥ 門檻即屬於該級（由好到壞依序比對）
 // 等級名稱預設用 SIGNAL_LEVELS 的 label，項目有 labels 時改用自己的
@@ -367,7 +310,6 @@ export default {
   components: { DeviceSelect },
   data () {
     return {
-      errorCodeBits: ERROR_CODE_BITS,
       statTypes: STAT_TYPES,
       DeviceInfoList: {},
       filters: {
@@ -432,8 +374,9 @@ export default {
       if (name.indexOf(this.filterStr) === -1) return false
       return this.statusFilter[this.connectionStatus(this.DeviceInfoList[name].base).key]
     },
+    /** flags：errorFlags() 的結果（一小時內出現過的錯誤項目） */
     hasWarning(flags) {
-      return ERROR_CODE_BITS.some(bit => flags[bit.name])
+      return flags.length > 0
     },
     /**
      * 依最新連線時間（device_info.updated_at）距今多久判斷連線狀態：
@@ -519,11 +462,17 @@ export default {
     async getDeviceWaringListInOneHour(){
       try {
         const myJson = await fetchJson("/api/device_waring_in_onehour")
+        // 同一台一小時內同時有舊布局與 v3 的列時，API 回兩個元素（specs/cloud-api.md），合併顯示
+        const flagsByDevice = new Map()
         for (let data of myJson) {
-          if (this.DeviceInfoList[data.device] === undefined) {
-            this.DeviceInfoList[data.device] = {}
+          if (!flagsByDevice.has(data.device)) flagsByDevice.set(data.device, [])
+          flagsByDevice.get(data.device).push(errorFlags(data))
+        }
+        for (let [deviceName, flagLists] of flagsByDevice) {
+          if (this.DeviceInfoList[deviceName] === undefined) {
+            this.DeviceInfoList[deviceName] = {}
           }
-          this.DeviceInfoList[data.device]["waring"] = decodeErrorCode(data)
+          this.DeviceInfoList[deviceName]["waring"] = mergeFlags(flagLists)
         }
       } catch (error) {
         this.showError("讀取 1 小時內錯誤", error)
@@ -566,21 +515,25 @@ export default {
     },
     
     replotWarningDir(){
-      // 每個位元畫成一條：y 值是該位元在 ERROR_CODE_BITS 中的序號（1 起），未設定為 0（之後濾掉）
-      var datas = { data_times: [] }
-      for (let bit of ERROR_CODE_BITS) {
-        datas[bit.name] = []
-      }
+      // 每個錯誤項目畫成一條：y 值見 chartRows()（舊布局的位元與改版前相同），未設定為 0（之後濾掉）。
+      // 每一列依自己的 firmware_version 解讀（errorFlags），所以韌體升級前後的列可以畫在同一張圖
       const warningList = Array.isArray(this.nowQueryWarning)
         ? this.nowQueryWarning
         : []
-      for (let data of warningList) {
-        const flags = decodeErrorCode(data)
-        datas["data_times"].push(data["data_time"])
-        ERROR_CODE_BITS.forEach((bit, index) => {
-          datas[bit.name].push(flags[bit.name] ? index + 1 : 0)
-        })
+      const recordFlags = warningList.map(data => errorFlags(data))
+      const allFlags = mergeFlags(recordFlags)
+      const rows = chartRows(allFlags)
+      var datas = { data_times: [] }
+      for (let flag of allFlags) {
+        datas[flag.name] = []
       }
+      warningList.forEach((data, row) => {
+        const keys = new Set(recordFlags[row].map(flag => flag.key))
+        datas["data_times"].push(data["data_time"])
+        allFlags.forEach(flag => {
+          datas[flag.name].push(keys.has(flag.key) ? rows.get(flag.key) : 0)
+        })
+      })
       
       var bar_data = [];
       

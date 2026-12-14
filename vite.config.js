@@ -6,7 +6,7 @@ var MainHtmlPath = "index.html"
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
-  // npm run dev 時把 /api 轉到伺服器；位址放在 .env.development 的 API_PROXY_TARGET（.env.local 可覆寫；非 VITE_ 開頭，不會打包進網頁）
+  // npm run dev 時把 /api 轉到伺服器；位址放在 .env.development 的 API_PROXY_TARGET（.env.development.local 可覆寫，.env.local 蓋不過 .env.development；非 VITE_ 開頭，不會打包進網頁）
   const env = loadEnv(mode, process.cwd(), '')
   const apiProxyTarget = env.API_PROXY_TARGET
 
