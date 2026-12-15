@@ -69,7 +69,9 @@
                   </span>
                 </div>
                 <div class="device-stat-value" :style="signalStyle(signal, DeviceInfoList[name].base[signal.field])">
-                  <span>{{formatNumber(DeviceInfoList[name].base[signal.field])}} <small>{{ signal.unit }}</small></span>
+                  <span v-if="hasNumber(DeviceInfoList[name].base[signal.field])">{{formatNumber(DeviceInfoList[name].base[signal.field])}} <small>{{ signal.unit }}</small></span>
+                  <!-- null（v4 訊號無效）、-999 都顯示「無資料」，不顯示 0 或 - -->
+                  <span class="device-stat-nodata" v-else>{{ noDataText }}</span>
                   <span class="device-stat-level">{{ signalLevel(signal, DeviceInfoList[name].base[signal.field])?.label }}</span>
                 </div>
               </div>
@@ -90,7 +92,10 @@
                 </thead>
                 <tbody>
                   <tr v-for="SensorData of DeviceInfoList[name].last3data" :key="SensorData.data_time">
-                    <td class="text-nowrap">{{formatTaiwanDateTime(SensorData.data_time)}}</td>
+                    <td class="text-nowrap">
+                      {{formatTaiwanDateTime(SensorData.data_time)}}
+                      <span class="badge time-untrusted-badge ms-1" v-if="isTimeUntrusted(SensorData)" :title="timeUntrustedTitle"><i class="fa-regular fa-clock me-1"></i>{{ timeUntrustedLabel }}</span>
+                    </td>
                     <td class="text-end">{{formatNumber(SensorData.distance_pressure)}}</td>
                     <td class="text-end">{{formatNumber(SensorData.distance_sound)}}</td>
                     <td class="text-end">{{formatNumber(SensorData.distance_radar)}}</td>
@@ -209,7 +214,10 @@
           <tbody>
             <tr v-for="SensorData of nowQueryData?.data" :key="SensorData.data_time">
               <td>{{ SensorData.device }}</td>
-              <td class="text-nowrap">{{formatTaiwanDateTime(SensorData.data_time)}}</td>
+              <td class="text-nowrap">
+                {{formatTaiwanDateTime(SensorData.data_time)}}
+                <span class="badge time-untrusted-badge ms-1" v-if="isTimeUntrusted(SensorData)" :title="timeUntrustedTitle"><i class="fa-regular fa-clock me-1"></i>{{ timeUntrustedLabel }}</span>
+              </td>
               <td class="text-end">{{ formatNumber(SensorData.voltage, 2) }}</td>
               <td class="text-end">{{ formatNumber(SensorData.temperature, 2) }}</td>
               <td class="text-end text-nowrap">{{ formatNumber(SensorData.acceleration_x, 2) }}, {{ formatNumber(SensorData.acceleration_y, 2) }}, {{ formatNumber(SensorData.acceleration_z, 2) }}</td>
@@ -241,6 +249,7 @@ import { parseApiTime, taiwanFormat, formatTaiwanDateTime, taiwanDate, taiwanDay
 import DeviceSelect from '../../components/DeviceSelect.vue'
 import { errorFlags, mergeFlags, chartRows } from '../../constants/errorCodes.js'
 import { fetchJson, errorText } from '../../api/fetchJson.js'
+import { validNumber, isTimeUntrusted, seriesPoints, NO_DATA_TEXT, TIME_UNTRUSTED_LABEL, TIME_UNTRUSTED_TITLE } from '../../constants/dataQuality.js'
 
 echarts.use([LineChart, ScatterChart, CustomChart, TitleComponent, TooltipComponent, LegendComponent, GridComponent, DataZoomComponent, ToolboxComponent, CanvasRenderer])
 
@@ -249,6 +258,10 @@ const CHART_GROUP = 'device-data'
 const CHART_COLORS = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf']
 const GAP_THRESHOLD_MS = 30 * 60 * 1000
 const GAP_SERIES_ID = '__gap'
+// 時間不可信的空心點：每條序列各一個 scatter，id 用這個字首；圖例合併成一項「時間不可信」
+const UNTRUSTED_SERIES_PREFIX = '__untrusted'
+// 空心點的框線顏色：Bootstrap 的 orange（與卡片分級「普通」同色），固定一色讓圖例看得懂
+const UNTRUSTED_COLOR = '#fd7e14'
 const RESET_ICON = 'path://M512 160a352 352 0 1 0 352 352h-80a272 272 0 1 1-80-192.4L608 416h256V160l-90.5 90.5A351 351 0 0 0 512 160z'
 echarts.connect(CHART_GROUP)
 
@@ -287,16 +300,7 @@ const STATUS_FILTER_OPTIONS = [
   { key: 'offline', label: '可能已斷線', color: 'danger' },
 ]
 
-// DB 數值欄位沒有資料時存 -999（specs/db-schema.md），畫面一律當成沒有資料
-const MISSING_VALUE = -999
-
-/** 轉成數字；null、空字串、非數字、-999 都回傳 null */
-function validNumber(value) {
-  if (value == null || value === '') return null
-  const n = Number(value)
-  if (Number.isNaN(n) || n === MISSING_VALUE) return null
-  return n
-}
+// 沒有資料（null、-999）與時間不可信的判斷在 src/constants/dataQuality.js
 
 export default {
   components: { DeviceSelect },
@@ -320,6 +324,9 @@ export default {
       now: Date.now(),
       statusFilter: { online: true, stale: true, offline: true },
       statusFilterOptions: STATUS_FILTER_OPTIONS,
+      noDataText: NO_DATA_TEXT,
+      timeUntrustedLabel: TIME_UNTRUSTED_LABEL,
+      timeUntrustedTitle: TIME_UNTRUSTED_TITLE,
     }
   },
   computed:{
@@ -340,6 +347,11 @@ export default {
   },
   methods:{
     formatTaiwanDateTime,
+    isTimeUntrusted,
+    /** 有數值（不是 null、-999） */
+    hasNumber(value) {
+      return validNumber(value) != null
+    },
     /** 依 STAT_TYPES 的門檻回傳 { label, color }；沒有數值（含 -999）時回傳 null */
     signalLevel(signal, value) {
       const n = validNumber(value)
@@ -562,11 +574,12 @@ export default {
     replotDirs(){
       // 直接取用的數值欄位；-999（沒有資料）轉成 null，圖上不畫
       const numberFields = ['voltage', 'temperature', 'acceleration_x', 'acceleration_y', 'acceleration_z', 'distance_pressure', 'distance_sound', 'distance_radar']
-      const datas = { data_time: [], time_diff: [], planeToVertical: [] }
+      const datas = { data_time: [], time_diff: [], planeToVertical: [], time_untrusted: [] }
       numberFields.forEach(field => { datas[field] = [] })
 
       for (let data of this.nowQueryData?.data ?? []) {
         datas["data_time"].push(data["data_time"])
+        datas["time_untrusted"].push(isTimeUntrusted(data))
         numberFields.forEach(field => datas[field].push(validNumber(data[field])))
 
         const dataTime = parseApiTime(data["data_time"])
@@ -581,11 +594,13 @@ export default {
         [
           {
             x: datas["data_time"],
+            untrusted: datas["time_untrusted"],
             y: datas["voltage"],
             name: '電壓 (V)',
           },
           {
             x: datas["data_time"],
+            untrusted: datas["time_untrusted"],
             y: datas["temperature"],
             name: '溫度 (攝氏)',
             yaxis: 'y2',
@@ -605,21 +620,25 @@ export default {
         [
           {
             x: datas["data_time"],
+            untrusted: datas["time_untrusted"],
             y: datas["acceleration_x"],
             name: 'X (g)',
           },
           {
             x: datas["data_time"],
+            untrusted: datas["time_untrusted"],
             y: datas["acceleration_y"],
             name: 'Y (g)',
           },
           {
             x: datas["data_time"],
+            untrusted: datas["time_untrusted"],
             y: datas["acceleration_z"],
             name: 'Z (g)',
           },
           {
             x: datas["data_time"],
+            untrusted: datas["time_untrusted"],
             y: datas["planeToVertical"],
             name: '平面與垂直線夾角 (度)',
             yaxis: 'y2',
@@ -637,21 +656,25 @@ export default {
         [
           {
             x: datas["data_time"],
+            untrusted: datas["time_untrusted"],
             y: datas["distance_pressure"],
             name: '壓力式 (mm)',
           },
           {
             x: datas["data_time"],
+            untrusted: datas["time_untrusted"],
             y: datas["distance_sound"],
             name: '超聲波 (mm)',
           },
           {
             x: datas["data_time"],
+            untrusted: datas["time_untrusted"],
             y: datas["distance_radar"],
             name: '雷達波 (mm)',
           },
           {
             x: datas["data_time"],
+            untrusted: datas["time_untrusted"],
             y: datas["time_diff"].map((timeDiff) => timeDiff / 1000),
             name: '時間差 (秒)',
             type: 'scatter',
@@ -688,20 +711,8 @@ export default {
       chart.group = CHART_GROUP;
 
       const parsedSeries = seriesList.map((s, idx) => {
-        const rawPoints = [];
-        if (s.x && s.y) {
-          for (let i = 0; i < s.x.length; i++) {
-            const rx = s.x[i];
-            const ry = s.y[i];
-            if (rx != null && ry != null && !isNaN(ry)) {
-              const d = parseApiTime(rx);
-              if (!isNaN(d.getTime())) {
-                rawPoints.push([d.getTime(), Number(ry)]);
-              }
-            }
-          }
-        }
-        rawPoints.sort((a, b) => a[0] - b[0]);
+        // untrustedPoints：time_untrusted === true 的點，另外畫空心點（seriesPoints 在 dataQuality.js）
+        const { points: rawPoints, untrustedPoints } = seriesPoints(s.x, s.y, s.untrusted, parseApiTime);
 
         // 相鄰兩點超過 GAP_THRESHOLD_MS 時插入空值，讓折線在斷線處斷開
         const points = [];
@@ -715,6 +726,7 @@ export default {
         return {
           name: s.name || `Series ${idx + 1}`,
           rawPoints,
+          untrustedPoints,
           points,
           yaxis: s.yaxis || 'y1',
           type: s.type || 'line',
@@ -733,6 +745,8 @@ export default {
       }
 
       const hasY2 = parsedSeries.some(s => s.yaxis === 'y2');
+      // 時間不可信的時間點（提示框用）
+      const untrustedTimes = new Set(parsedSeries.flatMap(s => s.untrustedPoints.map(point => point[0])));
       const hideValue = options.yaxis?.showticklabels === false;
       const formatAxisTime = taiwanFormat('%m/%d %H:%M');
 
@@ -747,7 +761,11 @@ export default {
         legend: {
           type: 'scroll',
           top: 34,
-          data: parsedSeries.map(s => s.name),
+          data: [
+            ...parsedSeries.map(s => s.name),
+            // 圖例圖示沿用空心點 series 的 itemStyle（白底橘框）
+            ...(untrustedTimes.size > 0 ? [{ name: TIME_UNTRUSTED_LABEL, icon: 'circle' }] : []),
+          ],
           textStyle: { fontSize: 11, color: '#495057' },
         },
         toolbox: {
@@ -768,9 +786,12 @@ export default {
           axisPointer: { type: 'line', lineStyle: { type: 'dashed', color: '#6c757d' } },
           formatter: (params) => {
             const list = (Array.isArray(params) ? params : [params])
-              .filter(p => p.seriesId !== GAP_SERIES_ID && p.value?.[1] != null);
+              .filter(p => p.seriesId !== GAP_SERIES_ID && !String(p.seriesId).startsWith(UNTRUSTED_SERIES_PREFIX) && p.value?.[1] != null);
             if (list.length === 0) return '';
             let html = `<div style="font-weight:bold;margin-bottom:2px;">${formatTaiwanDateTime(new Date(list[0].axisValue))}</div>`;
+            if (untrustedTimes.has(list[0].value[0])) {
+              html += `<div style="color:${UNTRUSTED_COLOR};font-weight:bold;">○ ${TIME_UNTRUSTED_LABEL}</div>`;
+            }
             list.forEach(p => {
               html += hideValue
                 ? `<div>${p.marker}${p.seriesName}</div>`
@@ -857,6 +878,18 @@ export default {
               symbolSize: 7,
               color: s.color,
             }),
+          // 時間不可信的點：白底、橘色粗框的空心圓，疊在原本的線／點上；圖例合併成一項「時間不可信」
+          ...parsedSeries.filter(s => s.untrustedPoints.length > 0).map((s, idx) => ({
+            id: `${UNTRUSTED_SERIES_PREFIX}${idx}`,
+            name: TIME_UNTRUSTED_LABEL,
+            type: 'scatter',
+            yAxisIndex: s.yaxis === 'y2' ? 1 : 0,
+            data: s.untrustedPoints,
+            symbol: 'circle',
+            symbolSize: 9,
+            z: 5,
+            itemStyle: { color: '#fff', borderColor: UNTRUSTED_COLOR, borderWidth: 2 },
+          })),
         ],
       }, true);
 
@@ -1068,6 +1101,12 @@ export default {
   font-size: 0.75rem;
   font-weight: 400;
 }
+/* 沒有數值（null、-999）：灰色一般字重，與有數值的區分 */
+.device-stat-nodata {
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--bs-secondary-color);
+}
 /* 評價與數值同一行、靠右 */
 .device-stat-level {
   margin-left: auto;
@@ -1100,6 +1139,13 @@ export default {
 }
 .connection-badge {
   font-weight: 500;
+}
+/* 時間不可信：Bootstrap 的 warning 淡色徽章（與「1 小時內錯誤」的 danger 淡色徽章同一種寫法），用主題變數，深色卡片也看得清楚 */
+.time-untrusted-badge {
+  font-weight: 500;
+  color: var(--bs-warning-text-emphasis);
+  background-color: var(--bs-warning-bg-subtle);
+  border: 1px solid var(--bs-warning-border-subtle);
 }
 .device-card-stale .connection-badge {
   background-color: #6c757d;
