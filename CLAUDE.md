@@ -14,7 +14,8 @@
 - API 以同網域的相對路徑 `/api/...` 呼叫（網頁與 API 由同一個 Nginx 以 https 提供），不寫死伺服器位址。
 - 介面以 `../../specs/cloud-api.md` 為準。
 - ErrorCode 位元只在 `src/constants/errorCodes.js` 定義一次（位元定義在 `../../specs/error-code.md`，API 欄位在 `../../specs/cloud-api.md`「ErrorCode 欄位（v3）」），不要在其他地方重複定義。分兩份表、依**每一列**的 `firmware_version` 選：舊布局（韌體 < 0.2.0、`'legacy'`、null）只看 byte 12～17 有寫入點的位元，名稱採韌體擴充提案的新名稱（D-128）；v3 布局（≥ 0.2.0，X-07）位置與意義同六合一，意義沒變的位元沿用舊名稱，認不得的位元顯示成未知位元，ErrorCode_13 是檢查點數值。借用位元（index 57、63）依 DeviceID 字首選名稱。有 `errorcode_hex` 就用它，沒有時只讀 `errorcode_0..6`。
-- 測試：`npm test`（Node 內建 test runner，`test/errorCodes.test.js`；含舊布局與改版前結果相同的比對）。
+- API 呼叫（`src/api/fetchJson.js`）：HTTP 429（伺服器忙碌／每 IP 頻率限制）一律顯示「伺服器忙碌中，請稍後再試」，不自動重試，由使用者重按。
+- 測試：`npm test`（Node 內建 test runner，`test/errorCodes.test.js`、`test/fetchJson.test.js`；含舊布局與改版前結果相同的比對）。
 
 ## 建置
 

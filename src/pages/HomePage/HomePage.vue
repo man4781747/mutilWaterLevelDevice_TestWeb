@@ -240,6 +240,7 @@ import { CanvasRenderer } from 'echarts/renderers'
 import { parseApiTime, taiwanFormat, formatTaiwanDateTime, taiwanDate, taiwanDayRange } from '../../assets/TaiwanTime.js'
 import DeviceSelect from '../../components/DeviceSelect.vue'
 import { errorFlags, mergeFlags, chartRows } from '../../constants/errorCodes.js'
+import { fetchJson, errorText } from '../../api/fetchJson.js'
 
 echarts.use([LineChart, ScatterChart, CustomChart, TitleComponent, TooltipComponent, LegendComponent, GridComponent, DataZoomComponent, ToolboxComponent, CanvasRenderer])
 
@@ -295,15 +296,6 @@ function validNumber(value) {
   const n = Number(value)
   if (Number.isNaN(n) || n === MISSING_VALUE) return null
   return n
-}
-
-/** fetch JSON（同網域的相對路徑）；HTTP 狀態不是 2xx 時丟出錯誤 */
-async function fetchJson(path) {
-  const response = await fetch(path)
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`)
-  }
-  return response.json()
 }
 
 export default {
@@ -424,7 +416,7 @@ export default {
     },
     showError(what, error) {
       console.error(what, error)
-      this.errorMessage = `${what}失敗：${error.message}`
+      this.errorMessage = errorText(what, error)
     },
     async getAllDeviceInfo(){
       try {
