@@ -257,6 +257,7 @@ import * as echarts from 'echarts/core'
 import { LineChart, ScatterChart, CustomChart } from 'echarts/charts'
 import { TitleComponent, TooltipComponent, LegendComponent, GridComponent, DataZoomComponent, ToolboxComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
+import 'echarts/theme/v5' // 註冊 'v5' 主題：ECharts 6 改了預設外觀，用它維持 5 的樣子
 import { parseApiTime, taiwanFormat, formatTaiwanDateTime, taiwanDate, taiwanDayRange } from '../../assets/TaiwanTime.js'
 import DeviceSelect from '../../components/DeviceSelect.vue'
 import { errorFlags, mergeFlags, chartRows } from '../../constants/errorCodes.js'
@@ -732,7 +733,7 @@ export default {
       if (!container) return;
 
       const isNewChart = !echarts.getInstanceByDom(container);
-      const chart = echarts.getInstanceByDom(container) || echarts.init(container);
+      const chart = echarts.getInstanceByDom(container) || echarts.init(container, 'v5');
       chart.group = CHART_GROUP;
 
       const parsedSeries = seriesList.map((s, idx) => {
@@ -805,7 +806,8 @@ export default {
             },
           },
         },
-        grid: { top: 72, left: 65, right: hasY2 ? 65 : 30, bottom: 62 },
+        // outerBoundsMode: 'none'：ECharts 6 預設會為了軸名稱與標籤內縮 grid，關掉才維持原本的位置
+        grid: { top: 72, left: 65, right: hasY2 ? 65 : 30, bottom: 62, outerBoundsMode: 'none' },
         tooltip: {
           trigger: 'axis',
           axisPointer: { type: 'line', lineStyle: { type: 'dashed', color: '#6c757d' } },
@@ -837,6 +839,7 @@ export default {
             name: options.yaxis?.title,
             nameLocation: 'middle',
             nameGap: 48,
+            nameMoveOverlap: false, // ECharts 6 預設會把軸名稱往外推，最左邊的會貼到圖的邊緣
             nameTextStyle: { color: '#495057' },
             axisLabel: { show: !hideValue, color: '#495057' },
             splitLine: { lineStyle: { type: 'dashed', color: '#dee2e6' } },
@@ -848,6 +851,7 @@ export default {
             name: options.yaxis2?.title,
             nameLocation: 'middle',
             nameGap: 48,
+            nameMoveOverlap: false,
             nameTextStyle: { color: '#495057' },
             axisLabel: { color: '#495057' },
             splitLine: { show: false },
