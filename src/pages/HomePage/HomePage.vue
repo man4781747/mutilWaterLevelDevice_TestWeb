@@ -19,6 +19,13 @@
           <i class="fa-solid me-1" :class="statusFilter[option.key] ? 'fa-toggle-on' : 'fa-toggle-off'"></i>{{ option.label }}
           <span class="badge rounded-pill ms-1" :class="statusFilter[option.key] ? 'text-bg-light' : 'text-bg-' + option.color">{{ statusCounts[option.key] }}</span>
         </button>
+        <button type="button" class="btn" :class="onlyLowBattery ? 'btn-warning' : 'btn-outline-warning text-body'"
+          :aria-pressed="onlyLowBattery"
+          :title="onlyLowBattery ? '點一下取消，顯示全部' : '點一下只看電池快用完的機台（仍受左邊的連線狀態過濾）'"
+          @click="onlyLowBattery = !onlyLowBattery">
+          <i class="fa-solid fa-battery-quarter me-1"></i>只看電池快用完
+          <span class="badge rounded-pill ms-1 text-bg-dark">{{ lowBatteryCount }}</span>
+        </button>
       </div>
     </div>
   </div>
@@ -44,6 +51,11 @@
             </div>
           </div>
           <div class="card-body">
+            <div class="low-battery" :class="{ 'low-battery-stopped': lowBattery(name).stopped }" v-if="lowBattery(name)"
+              :title="'低於警示門檻 ' + lowBattery(name).threshold + ' V（電壓讀值未校正，僅供參考）'">
+              <i class="fa-solid" :class="lowBattery(name).stopped ? 'fa-battery-empty' : 'fa-battery-quarter'"></i>
+              <span><strong>{{ lowBattery(name).title }}</strong>　{{ lowBattery(name).detail }}</span>
+            </div>
             <div class="device-warning" v-if="DeviceInfoList[name]['waring'] !== undefined">
               <template v-if="hasWarning(DeviceInfoList[name]['waring'])">
                 <span class="small text-danger me-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>1 小時內錯誤</span>
@@ -250,6 +262,7 @@ import DeviceSelect from '../../components/DeviceSelect.vue'
 import { errorFlags, mergeFlags, chartRows } from '../../constants/errorCodes.js'
 import { fetchJson, errorText } from '../../api/fetchJson.js'
 import { validNumber, isTimeUntrusted, seriesPoints, NO_DATA_TEXT, TIME_UNTRUSTED_LABEL, TIME_UNTRUSTED_TITLE } from '../../constants/dataQuality.js'
+import { lowBatteryAlert, isImplausibleVoltage } from '../../constants/battery.js'
 
 echarts.use([LineChart, ScatterChart, CustomChart, TitleComponent, TooltipComponent, LegendComponent, GridComponent, DataZoomComponent, ToolboxComponent, CanvasRenderer])
 
@@ -324,6 +337,7 @@ export default {
       now: Date.now(),
       statusFilter: { online: true, stale: true, offline: true },
       statusFilterOptions: STATUS_FILTER_OPTIONS,
+      onlyLowBattery: false,
       noDataText: NO_DATA_TEXT,
       timeUntrustedLabel: TIME_UNTRUSTED_LABEL,
       timeUntrustedTitle: TIME_UNTRUSTED_TITLE,
@@ -341,6 +355,9 @@ export default {
       }
       return counts
     },
+    lowBatteryCount(){
+      return this.deviceList.filter(name => this.lowBattery(name)).length
+    },
     canSearch(){
       return this.deviceList.includes(this.filters.device) && !this.basePlotUpdateing && !this.warningPlotUpdateing
     },
@@ -356,6 +373,8 @@ export default {
     signalLevel(signal, value) {
       const n = validNumber(value)
       if (n == null) return null
+      // 0 之類不合理的電壓不分級，避免看起來像低電壓
+      if (signal.field === 'voltage' && isImplausibleVoltage(n)) return { label: '讀值異常', color: '#6c757d' }
       let index = signal.thresholds.findIndex(threshold => n >= threshold)
       if (index === -1) index = SIGNAL_LEVELS.length - 1
       return { label: signal.labels?.[index] ?? SIGNAL_LEVELS[index].label, color: SIGNAL_LEVELS[index].color }
@@ -373,9 +392,15 @@ export default {
         text: i === 0 ? `≥ ${t[0]}` : i < t.length ? `${t[i]} ～ ${t[i - 1]}` : `< ${t[t.length - 1]}`,
       }))
     },
-    /** 名稱過濾與連線狀態快速過濾都符合才顯示 */
+    /** 電池快用完的警示內容，不用警示時是 null（門檻與判斷在 src/constants/battery.js） */
+    lowBattery(name) {
+      const base = this.DeviceInfoList[name].base
+      return lowBatteryAlert(name, base?.voltage, this.connectionStatus(base))
+    },
+    /** 名稱過濾、連線狀態與低電壓快速過濾都符合才顯示 */
     isDeviceVisible(name) {
       if (name.indexOf(this.filterStr) === -1) return false
+      if (this.onlyLowBattery && !this.lowBattery(name)) return false
       return this.statusFilter[this.connectionStatus(this.DeviceInfoList[name].base).key]
     },
     /** flags：errorFlags() 的結果（一小時內出現過的錯誤項目） */
@@ -1030,6 +1055,21 @@ export default {
   justify-content: space-between;
   gap: 8px;
 }
+/* 電池快用完：仍在上傳是黃底，已停止上傳是紅底（深色卡片上也看得清楚） */
+.low-battery {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background-color: #ffc107;
+  color: #212529;
+}
+.low-battery-stopped {
+  background-color: #dc3545;
+  color: #fff;
+}
 .device-warning {
   display: flex;
   flex-wrap: wrap;
@@ -1128,12 +1168,13 @@ export default {
   --bs-border-color: #ced4da;
   border-color: #adb5bd;
 }
-/* 深色卡片半透明，滑鼠移上去時恢復，方便查看 */
+/* 深色卡片半透明，滑鼠移上去時恢復，方便查看；有低電壓警示的不變淡 */
 .device-card-offline {
   border-color: #495057;
   opacity: 0.75;
   transition: opacity 0.2s;
 }
+.device-card-offline:has(.low-battery),
 .device-card-offline:hover {
   opacity: 1;
 }

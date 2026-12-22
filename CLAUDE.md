@@ -16,7 +16,8 @@
 - ErrorCode 位元只在 `src/constants/errorCodes.js` 定義一次（位元定義在 `../../specs/error-code.md`，API 欄位在 `../../specs/cloud-api.md`「ErrorCode 欄位（v3）」），不要在其他地方重複定義。分兩份表、依**每一列**的 `firmware_version` 選：舊布局（韌體 < 0.2.0、`'legacy'`、null）只看 byte 12～17 有寫入點的位元，名稱採韌體擴充提案的新名稱（D-128）；v3 布局（≥ 0.2.0，X-07）位置與意義同六合一，意義沒變的位元沿用舊名稱，認不得的位元顯示成未知位元，ErrorCode_13 是檢查點數值。借用位元（index 57、63）依 DeviceID 字首選名稱。有 `errorcode_hex` 就用它，沒有時只讀 `errorcode_0..6`。
 - API 呼叫（`src/api/fetchJson.js`）：HTTP 429（伺服器忙碌／每 IP 頻率限制）一律顯示「伺服器忙碌中，請稍後再試」，不自動重試，由使用者重按。
 - 沒有資料（`null`、−999）與時間不可信（`time_untrusted === true`，`null`／`false` 不標）的判斷只在 `src/constants/dataQuality.js`：機台卡片的電壓、訊號沒有資料顯示「無資料」；時間不可信的列在時間欄加「時間不可信」徽章，圖表上畫白底橘框的空心點（圖例一項、提示框多一行）。
-- 測試：`npm test`（Node 內建 test runner，`test/errorCodes.test.js`、`test/fetchJson.test.js`、`test/dataQuality.test.js`；含舊布局與改版前結果相同的比對）。
+- 低電壓警示（B-17）的門檻與判斷只在 `src/constants/battery.js`：預設低於 9.2 V，可依機台覆寫；用 `/api/device_info` 的 `voltage`，沒有資料或不合理（低於 6 V，例如 0）不警示。機台卡片依連線狀態分「電池快用完」（仍在上傳，黃底）與「電池可能已用完」（超過 3 小時沒連線，紅底）。電壓讀值未校正，門檻只供參考。
+- 測試：`npm test`（Node 內建 test runner，`test/errorCodes.test.js`、`test/fetchJson.test.js`、`test/dataQuality.test.js`、`test/battery.test.js`；含舊布局與改版前結果相同的比對）。
 - build：WSL 的 node 跑不了 `npm run build`（`node_modules` 是 Windows 裝的，rollup 只有 win32 原生模組），要從 Windows 跑（例如 `cmd.exe /c "npm run build"`）；`npm test` 在 WSL 可以跑。
 
 ## 建置
