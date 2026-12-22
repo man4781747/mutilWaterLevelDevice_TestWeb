@@ -22,7 +22,7 @@
 
 ## 建置
 
-- `npm install`、`npm run dev`、`npm run build`（Node 18，見 README）。
+- `npm ci`、`npm run dev`、`npm run build`（Node 22，見 README；版本要與 `check.yml`、`deploy.yml` 的 `node-version` 一致）。
 - `npm run dev` 的 `/api` proxy 目標讀 `API_PROXY_TARGET`（`vite.config.js`）：預設值在 `.env.development`（進版控），個人覆寫寫在 `.env.development.local`（不進版控；寫在 `.env.local` 蓋不過 `.env.development`）。
 - build 的輸出路徑為 `static/indexPath/...`（`vite.config.js`）。
 - 部署：跑在 GCP VM 上，與 api-service 在同一台（R-12）。

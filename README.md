@@ -14,10 +14,6 @@ API_PROXY_TARGET=https://<API 伺服器網域>
 
 
 **NVM使用**
-nvm install 18
-nvm use 18
-npm install vite@latest --save-dev
-npm install @vitejs/plugin-vue@latest --save-dev
-npm install vue@latest
-npm install vue-router@latest
-npm install vuex@latest
+nvm install 22
+nvm use 22
+npm ci

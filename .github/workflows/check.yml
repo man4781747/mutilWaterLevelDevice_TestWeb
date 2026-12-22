@@ -21,7 +21,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 18  # 與 deploy.yml 編譯用的版本一致
+          node-version: 22  # 與 deploy.yml 編譯用的版本一致
           cache: npm
 
       - name: 安裝套件
