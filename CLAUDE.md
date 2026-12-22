@@ -17,7 +17,7 @@
 - API 呼叫（`src/api/fetchJson.js`）：HTTP 429（伺服器忙碌／每 IP 頻率限制）一律顯示「伺服器忙碌中，請稍後再試」，不自動重試，由使用者重按。
 - 沒有資料（`null`、−999）與時間不可信（`time_untrusted === true`，`null`／`false` 不標）的判斷只在 `src/constants/dataQuality.js`：機台卡片的電壓、訊號沒有資料顯示「無資料」；時間不可信的列在時間欄加「時間不可信」徽章，圖表上畫白底橘框的空心點（圖例一項、提示框多一行）。
 - 低電壓警示（B-17）的門檻與判斷只在 `src/constants/battery.js`：預設低於 9.2 V，可依機台覆寫；用 `/api/device_info` 的 `voltage`，沒有資料或不合理（低於 6 V，例如 0）不警示。機台卡片依連線狀態分「電池快用完」（仍在上傳，黃底）與「電池可能已用完」（超過 3 小時沒連線，紅底）。電壓讀值未校正，門檻只供參考。
-- 測試：`npm test`（Node 內建 test runner，`test/errorCodes.test.js`、`test/fetchJson.test.js`、`test/dataQuality.test.js`、`test/battery.test.js`；含舊布局與改版前結果相同的比對）。
+- 測試：`npm test`（Node 內建 test runner，會跑 `test/` 底下全部的檔；`test/errorCodes.test.js`、`test/fetchJson.test.js`、`test/dataQuality.test.js`、`test/battery.test.js`；含舊布局與改版前結果相同的比對）。
 - build：WSL 的 node 跑不了 `npm run build`（`node_modules` 是 Windows 裝的，rollup 只有 win32 原生模組），要從 Windows 跑（例如 `cmd.exe /c "npm run build"`）；`npm test` 在 WSL 可以跑。
 
 ## 建置
@@ -27,7 +27,7 @@
 - build 的輸出路徑為 `static/indexPath/...`（`vite.config.js`）。
 - 部署：跑在 GCP VM 上，與 api-service 在同一台（R-12）。
   - build 的產物放進 api-service 的 `Nginx/templates/`（`index.html`、`favicon.ico`）與 `Nginx/static/`（`indexPath/`），由同一個 Nginx 提供；兩個資料夾由 api-service 的 docker-compose 掛進 Nginx 容器，換檔案不用重啟（對照 `repos/api-service/docker-compose.yml`、`Nginx/nginx/conf.d/default.conf`）。
-  - 自動部署：`.github/workflows/deploy.yml`，push 到 `main` 時 build，以 Workload Identity Federation 登入 GCP 開 IAP 通道，再用部署專用的 SSH 金鑰（VM metadata，不使用 OS Login）傳到 VM，VM 上執行 `deploy/remote-deploy.sh`。一次性設定（GCP 服務帳號、Workload Identity Federation、GitHub Secrets）見 `deploy/README.md`。專案、VM、路徑只放在 GitHub Secrets，不要寫進 repo。
+  - 自動部署：`.github/workflows/deploy.yml`，push 到 `main` 時先跑 `check.yml`（`npm ci`、`npm test`、編譯；不通過就不部署），再 build，以 Workload Identity Federation 登入 GCP 開 IAP 通道，再用部署專用的 SSH 金鑰（VM metadata，不使用 OS Login）傳到 VM，VM 上執行 `deploy/remote-deploy.sh`。一次性設定（GCP 服務帳號、Workload Identity Federation、GitHub Secrets）見 `deploy/README.md`。專案、VM、路徑只放在 GitHub Secrets，不要寫進 repo。
 
 ## 結構
 

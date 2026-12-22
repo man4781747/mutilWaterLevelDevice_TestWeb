@@ -2,7 +2,7 @@
 
 push 到 `main`（或在 GitHub Actions 頁面手動執行「部署到 GCP VM」）時，`.github/workflows/deploy.yml` 會：
 
-1. `npm ci`、`npm run build`
+1. 先跑 `check.yml`（`npm ci`、`npm test`、編譯），不通過就不部署；再 `npm ci`、`npm run build`
 2. 用 Workload Identity Federation 登入 GCP（不需要金鑰檔）
 3. 開一條 IAP 通道到 VM 的 22 port（VM 的 22 port 不用對外開放）
 4. 用部署專用的 SSH 金鑰，經通道把 `dist/` 的壓縮檔與 `deploy/remote-deploy.sh` 傳到 VM

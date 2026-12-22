@@ -1,0 +1,34 @@
+# 檢查：只跑測試與編譯，不部署
+#   - 推 main 以外的分支、開 PR 時自己跑；
+#   - deploy.yml 的 test job 用 workflow_call 呼叫這一份，通過才部署（main 每次 push 都會部署，所以這裡不列 main，避免重複跑）
+name: check
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10  # 測試卡住時不要一直擋住部署
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 18  # 與 deploy.yml 編譯用的版本一致
+          cache: npm
+
+      - name: 安裝套件
+        run: npm ci
+
+      - name: 測試
+        run: npm test
+
+      - name: 編譯
+        run: npm run build
