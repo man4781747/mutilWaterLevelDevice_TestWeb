@@ -36,9 +36,9 @@ jobs:
       REMOTE_ARCHIVE: /tmp/cloud-web-dist-${{ github.run_id }}.tar.gz
       REMOTE_SCRIPT: /tmp/cloud-web-deploy-${{ github.run_id }}.sh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -53,12 +53,12 @@ jobs:
         run: tar -czf cloud-web-dist.tar.gz -C dist .
 
       - name: 登入 GCP（Workload Identity Federation）
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@v3.0.0
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
 
-      - uses: google-github-actions/setup-gcloud@v2
+      - uses: google-github-actions/setup-gcloud@v3
 
       - name: 準備 SSH 金鑰
         env:
