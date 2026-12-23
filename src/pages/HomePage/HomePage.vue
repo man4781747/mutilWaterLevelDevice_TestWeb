@@ -81,7 +81,7 @@
                   </span>
                 </div>
                 <div class="device-stat-value" :style="signalStyle(signal, DeviceInfoList[name].base[signal.field])">
-                  <span v-if="hasNumber(DeviceInfoList[name].base[signal.field])">{{formatNumber(DeviceInfoList[name].base[signal.field])}} <small>{{ signal.unit }}</small></span>
+                  <span v-if="hasNumber(DeviceInfoList[name].base[signal.field])">{{formatNumber(DeviceInfoList[name].base[signal.field], signal.digits)}} <small>{{ signal.unit }}</small></span>
                   <!-- null（v4 訊號無效）、-999 都顯示「無資料」，不顯示 0 或 - -->
                   <span class="device-stat-nodata" v-else>{{ noDataText }}</span>
                   <span class="device-stat-level">{{ signalLevel(signal, DeviceInfoList[name].base[signal.field])?.label }}</span>
@@ -291,7 +291,7 @@ const SIGNAL_LEVELS = [
 ]
 // field：device_info 的欄位名稱。電壓門檻以 3 串鋰電池、單顆 3.9／3.6／3.3 V 換算；訊號門檻為 LTE 常用參考值
 const STAT_TYPES = [
-  { field: 'voltage', name: '電壓', icon: 'fa-car-battery', unit: 'V', thresholds: [11.7, 10.8, 9.9],
+  { field: 'voltage', name: '電壓', icon: 'fa-car-battery', unit: 'V', digits: 2, thresholds: [11.7, 10.8, 9.9],
     labels: ['充足', '良好', '偏低', '過低'],
     fullName: '3 串鋰電池', description: '電池電壓。滿電 12.6 V、標稱 11.1 V（單顆 4.2／3.7 V），單顆約 3.0 V（9.0 V）為放電截止。' },
   { field: 'RSRP',  name: 'RSRP',  icon: 'fa-signal', unit: 'dBm', thresholds: [-80, -90, -100],
