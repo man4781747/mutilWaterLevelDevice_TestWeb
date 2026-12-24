@@ -17,6 +17,7 @@
 - API 呼叫（`src/api/fetchJson.js`）：HTTP 429（伺服器忙碌或限流）一律顯示「伺服器忙碌中，請稍後再試」，不自動重試，由使用者重按。逾時（總覽 30 秒、歷史查詢 120 秒）當成失敗。`/api/data` 查詢失敗時是 HTTP 200 加 `result: fail`，`getHistory()` 轉成錯誤；**查詢失敗不能顯示成「沒有資料」**。
 - **請求依序送，避免觸發伺服器限流**（`src/api/overview.js`、`HomePage.vue` 的 `searchHistory()`），不要改成 `Promise.all`。
 - 沒有資料（`null`、−999）與時間不可信（`time_untrusted === true`，`null`／`false` 不標）的判斷只在 `src/constants/dataQuality.js`：機台卡片的電壓、訊號沒有資料顯示「無資料」；時間不可信的列在時間欄加「時間不可信」徽章，圖表上畫白底橘框的空心點（圖例一項、提示框多一行）。
+- **壓力不能寫成水位、水深或測距**：儀器沒有設定校正參數時不是水位，API 分不出來。兩版都叫「壓力式讀值」並附上看得到的說明，文字只定義在 `src/constants/dataQuality.js`（`PRESSURE_NAME`、`PRESSURE_NOTE`）。CSV 欄名不改（`distance_pressure (mm)`）。
 - 低電壓警示（B-17）的門檻與判斷只在 `src/constants/battery.js`：預設低於 9.2 V，可依機台覆寫；用 `/api/device_info` 的 `voltage`，沒有資料或不合理（低於 6 V，例如 0）不警示。機台卡片依連線狀態（`src/constants/connection.js`）分「電池快用完」（仍在上傳，黃底）與「電池可能已用完」（超過 3 小時沒連線，紅底）。電壓讀值未校正，門檻只供參考。
 - 用錯誤過濾機台（`src/utils/errorFilter.js`、`src/components/ErrorFilter.vue`）：資料只有 `/api/device_waring_in_onehour`，畫面要寫明是 1 小時內。同名的錯誤歸成一種（`errorCodes.js` 的 `errorGroupName()`，檢查點不分編號）。這個 API 不列出沒有錯誤的機台，所以不在結果裡時要再看最新連線時間：55 分鐘內有上傳才算「沒有錯誤」，其他是「沒有錯誤資料」（`overview.js` 的 `recentUploads()`）；讀取失敗時暫停過濾，不能當成沒有錯誤。
 - 測試：`npm test`（Node 內建 test runner，會跑 `test/` 底下全部的檔；含錯誤碼舊布局、歷史圖表與改版前結果相同的比對；圖表的標準答案 `test/fixtures/history-golden.json` 是改版前的程式算出來的，輸入是自編資料，不要用新程式重新產生）。
@@ -33,10 +34,25 @@
 
 ## 結構
 
-單一路由 `/` → `src/pages/HomePage/HomePage.vue`，版面對齊六合一雲端網頁的預設版面，分兩個頁籤（`v-show` 切換，保留查詢結果）：
+單一路由 `/`，有兩種版面，預設 classic。頁首的「試用新版」「回舊版」或網址 `?layout=a`、`?layout=classic` 切換，選擇記在 localStorage（`src/layout.js`）：
+
+- `classic`：`src/pages/HomePage/HomePage.vue`＋`src/components/*.vue`，用 Bootstrap 與 Font Awesome（CDN，只有這一版會載入）。
+- `a`（水文刻度）：`src/pages/HomePageA/HomePageA.vue`＋`src/components/a/`＋`src/styles/a.css`。不載入 Bootstrap 與外部字型；全域樣式都放在 `html.layout-a` 底下，共用類別加 `a-` 前綴。
+
+`HomePageA` 繼承 `HomePage`（中間經過 `withPeers.js` 加上對照機台）的資料讀取、過濾、自動更新與歷史查詢，只換畫面；**這些行為只在 `HomePage` 改一次**。數值都用同一份 `src/utils/`、`src/constants/`，兩版要一致。
+
+兩版都分兩個頁籤（`v-show` 切換，保留查詢結果）：
 
 - 設備總覽：過濾列＋機台卡片；點卡片切到單一機器並查詢那一台。
-- 單一機器：搜尋列 → 機台卡片（不含最新 3 筆）→ 資料表（可收合）→ 錯誤碼時間軸與其他圖表。
+- 單一機器（classic）：搜尋列 → 機台卡片（不含最新 3 筆）→ 資料表（可收合）→ 錯誤碼時間軸與其他圖表。
+- 單一機器（a）：頁首（摘要句、切換機台）→ 站網對照（圖表，預設摺疊）→ 本機現場 → 歷史資料與明細。
+
+a 版面的注意事項：
+
+- 量水尺（`src/components/a/gaugeModel.js`）用 API 原值（mm）。雷達、超聲波由上往下量到水面，數字越大水位越低，尺的底端只是刻度範圍、不是河床；壓力式由下往上畫。卡片依雷達、超聲波、壓力的順序，用最近 3 筆有正常讀值的第一個；最新一筆沒讀到或讀值不可能（測距 ≤ 0）時畫紅斜線並寫明，不換成另一個感測器。
+- 站網對照的對照機台：查詢規則在 `src/components/a/peerHistory.js`，和頁面的接線在 `src/pages/HomePageA/withPeers.js`（都有單元測試）。預設不選、最多 3 台、每台最多 2000 筆；一台一台查並拉開間隔，等待中可取消；結果短暫留用，按「重新讀取」會重查；圖表收起時不查。本機的查詢永遠優先：正在查的對照馬上中斷（不算失敗），本機查完再重新排隊並照樣拉開間隔；本機遇到伺服器忙碌時不查對照。
+- 有 `watch` 的 computed 會在 `created()` 之前先算一次，不能用到 `created()` 才設定的實例欄位。
+- 圖表游標不要用 `echarts.connect`，也不要用提示框參數裡的值：以游標所在的時間為準自己找最近的一筆（原因寫在 `ANetworkCharts.vue`）。
 
 計算與畫面分開，改版面時計算可以沿用：
 
