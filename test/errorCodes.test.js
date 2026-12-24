@@ -1,7 +1,7 @@
 // src/constants/errorCodes.js 的測試（node 內建 test runner：npm test）
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { LEGACY_BITS, isV3Layout, errorCodeBytes, errorFlags, mergeFlags, chartRows, _internal } from '../src/constants/errorCodes.js'
+import { LEGACY_BITS, isV3Layout, errorCodeBytes, errorFlags, mergeFlags, _internal } from '../src/constants/errorCodes.js'
 
 // 改版前 HomePage.vue 的解讀方式（舊布局要與它完全相同）
 function oldDecode(data) {
@@ -117,15 +117,4 @@ test('errorCodeBytes：空字串或不到 7 bytes 的 hex 退回 errorcode_0..6�
   assert.deepEqual(errorFlags({ errorcode_hex: '', errorcode_5: 32 }).map(f => f.name), ['DataAbandonByBufferFull'])
   assert.deepEqual(errorCodeBytes({ errorcode_hex: '00', errorcode_0: 1 }), [1, 0, 0, 0, 0, 0, 0])
   assert.deepEqual(errorCodeBytes({ errorcode_hex: '0102030405060g', errorcode_0: 9 })[0], 9)
-})
-
-test('chartRows：舊布局位元的 y 值與改版前相同（ERROR_CODE_BITS 序號），其他排在後面', () => {
-  const rows = chartRows(errorFlags({ errorcode_5: 32, errorcode_0: 1 }))
-  assert.equal(rows.get('DataAbandonByBufferFull'), 44)
-  assert.equal(rows.get('DeviceStart'), 1)
-  const v3 = errorFlags({ device: 'MA-0001', errorcode_hex: hexWith([0, 15, 80]), firmware_version: 'V0.2.0' })
-  const r3 = chartRows(v3)
-  assert.equal(r3.get('DeviceStart'), 1)
-  assert.equal(r3.get('IOT_dataLenFail'), 45)
-  assert.equal(r3.get('BatteryLow'), 46)
 })

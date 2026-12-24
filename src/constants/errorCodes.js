@@ -284,20 +284,6 @@ export function errorFlags(record) {
   return flags.sort((a, b) => a.order - b.order)
 }
 
-/**
- * 警告圖表的 y 值（1 起）：舊布局的位元用它在 LEGACY_BITS 的序號（與改版前相同）；
- * 其他項目（v3 才有的位元、未知位元、檢查點）排在後面，依 order 的名次。
- */
-export function chartRows(flags) {
-  const legacyRank = new Map(LEGACY_BITS.map((bit, i) => [bit.name, i + 1]))
-  const rows = new Map()
-  let next = LEGACY_BITS.length + 1
-  for (const flag of flags) {
-    rows.set(flag.key, legacyRank.get(flag.name) ?? next++)
-  }
-  return rows
-}
-
 /** 多組錯誤項目合併成一組（同 key 只留一個），依 order 排序；一小時警告同一台有新舊布局兩個元素時用 */
 export function mergeFlags(flagLists) {
   const byKey = new Map()
