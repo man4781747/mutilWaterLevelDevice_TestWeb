@@ -19,11 +19,11 @@ export const getWarningsInOneHour = fetchImpl => fetchList('/api/device_waring_i
  * 歷史資料，新的在前。start、end 是台灣日期 YYYY-MM-DD（含頭尾兩天）。
  * 查詢失敗時 API 回 HTTP 200 加 { result: 'fail', data: 訊息 }，這裡轉成錯誤。
  */
-export async function getHistory({ device, start, end, maxNum }, fetchImpl) {
+export async function getHistory({ device, start, end, maxNum }, fetchImpl, timeoutMs = HISTORY_TIMEOUT_MS, signal) {
   const range = taiwanDayRange(start, end)
   const json = await fetchJson('/api/data?machine_id=' + encodeURIComponent(device) + '&maxLimit=' + maxNum
     + '&startDate=' + encodeURIComponent(range.start) + '&endDate=' + encodeURIComponent(range.end) + '&reverse=true',
-  fetchImpl, HISTORY_TIMEOUT_MS)
+  fetchImpl, timeoutMs, signal)
   if (json?.result !== 'success') {
     throw new Error(typeof json?.data === 'string' && json.data ? json.data : '伺服器沒有回傳成功')
   }

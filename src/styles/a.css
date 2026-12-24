@@ -1,0 +1,99 @@
+/*
+ * 水文刻度版面的設計變數與共用樣式。全部放在 html.layout-a 底下，classic 版面也會載到這份但不受影響。
+ * 共用類別加 a- 前綴，元件自己的樣式寫在元件的 <style scoped>。
+ * 不載外部字型：標題用系統明體，內文用系統黑體，數字用系統等寬字。
+ */
+.layout-a {
+  --paper: #f7f2e8;
+  --paper-2: #fffdf8;
+  --paper-dim: #f1ece1;
+  --rule: #d9d0bd;
+  --rule-soft: #ebe4d6;
+  --ink: #1d2a35;
+  --ink-2: #4a5560;
+  --mute: #8a8578;
+  --teal: #0b5d78;
+  --teal-soft: #dcebef;
+  --water: #9cc7d4;
+  --red: #c2412b;
+  --red-soft: #f6e1db;
+  --amber: #b9800f;
+  --amber-soft: #f6ecd2;
+  /* 連線狀態色；unknown＝不知道最新連線時間 */
+  --status-online: var(--teal);
+  --status-stale: var(--amber);
+  --status-offline: var(--red);
+  --status-unknown: var(--mute);
+  --serif: 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', 'PMingLiU', serif;
+  --sans: 'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', system-ui, sans-serif;
+  --mono: ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace;
+  --page-pad: 40px;
+  background: var(--paper);
+}
+@media (max-width: 760px) {
+  .layout-a { --page-pad: 14px; }
+}
+
+/* ---- 基礎（取代 Bootstrap Reboot 用到的部分） ---- */
+.layout-a *, .layout-a *::before, .layout-a *::after { box-sizing: border-box; }
+.layout-a body {
+  margin: 0;
+  color: var(--ink);
+  font: 14px/1.55 var(--sans);
+  background:
+    radial-gradient(circle at 20% 0%, rgba(255, 255, 255, .7), transparent 60%),
+    repeating-linear-gradient(0deg, transparent 0 27px, rgba(29, 42, 53, .025) 27px 28px),
+    var(--paper);
+  min-height: 100vh;
+}
+.layout-a button, .layout-a input, .layout-a select { font: inherit; color: inherit; }
+.layout-a button { cursor: pointer; }
+.layout-a button:disabled { cursor: default; }
+.layout-a a { color: var(--teal); cursor: pointer; }
+.layout-a h1, .layout-a h2, .layout-a h3, .layout-a h4 { margin: 0; line-height: 1.2; }
+.layout-a :focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+/* ---- 共用小元件 ---- */
+.layout-a .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.layout-a .a-ok { color: var(--teal); }
+.layout-a .a-bad { color: var(--red); }
+.layout-a .a-mute { color: var(--mute); }
+.layout-a .a-ico { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: -3px; }
+.layout-a .a-spin { animation: a-spin 1s linear infinite; }
+@keyframes a-spin { to { transform: rotate(360deg); } }
+
+/* 按鈕：細墨框；solid＝實心；danger＝紅 */
+.layout-a .a-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1.5px solid var(--ink); background: transparent; border-radius: 2px; font-weight: 600; font-size: 13px; line-height: 1.3; white-space: nowrap; }
+.layout-a .a-btn:hover { background: var(--ink); color: var(--paper); }
+.layout-a .a-btn.solid { background: var(--ink); color: var(--paper); }
+.layout-a .a-btn.solid:hover { background: var(--teal); border-color: var(--teal); }
+.layout-a .a-btn.small { padding: 2px 8px; font-size: 12px; }
+.layout-a .a-btn:disabled { opacity: .35; pointer-events: none; }
+
+/* 分段按鈕（例如「依編號｜問題在前」） */
+.layout-a .a-seg { display: inline-flex; border: 1px solid var(--ink); border-radius: 2px; overflow: hidden; }
+.layout-a .a-seg button { border: 0; background: transparent; padding: 4px 10px; font-size: 13px; }
+.layout-a .a-seg button + button { border-left: 1px solid var(--ink); }
+.layout-a .a-seg button.on { background: var(--ink); color: var(--paper); }
+
+/* 標籤：黃底；danger 紅、more 灰 */
+.layout-a .a-tag { display: inline-flex; gap: 4px; align-items: baseline; padding: 1px 6px; font-size: 11.5px; border: 0; border-left: 3px solid var(--amber); background: var(--amber-soft); color: #6d4c09; }
+.layout-a .a-tag.danger { border-color: var(--red); background: var(--red-soft); color: #8a2a18; }
+.layout-a .a-tag.more { border-color: var(--mute); background: var(--rule-soft); color: var(--ink-2); }
+.layout-a .a-tag b { font-size: 11px; }
+
+/* 電壓／訊號分級：色點＋名稱＋數值 */
+.layout-a .a-stat { display: inline-flex; align-items: center; gap: 4px; }
+.layout-a .a-stat i { width: 7px; height: 7px; border-radius: 50%; }
+.layout-a .a-stat b { font-weight: 600; color: var(--ink); }
+
+/* 黃色提示條 */
+.layout-a .a-note { margin: 4px 0; padding: 4px 8px; background: var(--amber-soft); border-left: 3px solid var(--amber); font-size: 12px; color: #5c4108; }
+/* 紅色錯誤條 */
+.layout-a .a-alert { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--red-soft); border-left: 4px solid var(--red); color: #8a2a18; }
+.layout-a .a-alert button { margin-left: auto; border: 0; background: transparent; font-size: 18px; line-height: 1; }
+
+/* 表單欄位：底線輸入框 */
+.layout-a .a-field { display: flex; flex-direction: column; font-size: 11px; color: var(--mute); letter-spacing: .05em; }
+.layout-a .a-field input, .layout-a .a-field select { font: 500 14px var(--sans); color: var(--ink); background: var(--paper-2); border: 0; border-bottom: 1.5px solid var(--ink); padding: 4px 2px; min-width: 120px; letter-spacing: 0; }
+

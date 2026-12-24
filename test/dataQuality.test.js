@@ -69,10 +69,10 @@ test('壓力欄位：名稱中性、附說明；有讀值（含 0）才需要說
   assert.equal(hasPressure([{ distance_pressure: null }, { distance_pressure: 0 }]), true)
 })
 
-test('畫面的壓力名稱都用 PRESSURE_NAME，而且說明直接顯示', () => {
+test('兩版畫面的壓力名稱都用 PRESSURE_NAME，而且說明直接顯示', () => {
   const read = path => fs.readFileSync(new URL('../src/components/' + path, import.meta.url), 'utf8')
-  for (const path of ['DeviceCard.vue', 'HistoryTable.vue']) assert.match(read(path), /\{\{ PRESSURE_NAME.*\}\} \(mm\)<\/th>/, path)
-  for (const path of ['DeviceCard.vue', 'HistoryTable.vue', 'HistoryCharts.vue']) {
+  for (const path of ['DeviceCard.vue', 'HistoryTable.vue', 'a/AHistoryTable.vue']) assert.match(read(path), /\{\{ PRESSURE_NAME.*\}\} \(mm\)<\/th>/, path)
+  for (const path of ['DeviceCard.vue', 'HistoryTable.vue', 'HistoryCharts.vue', 'a/AHistoryTable.vue']) {
     assert.ok(read(path).includes('>{{ PRESSURE_HINT }}</'), path)
     assert.doesNotMatch(read(path), /壓力式?(測距|水位)|壓力 \(mm\)|壓力式 \(mm\)/, path)
   }

@@ -50,3 +50,18 @@ test('errorText：忙碌只顯示固定訊息；其他維持原格式', () => {
   assert.equal(errorText('查詢歷史資料', new BusyError()), BUSY_MESSAGE)
   assert.equal(errorText('查詢歷史資料', new Error('HTTP 500')), '查詢歷史資料失敗：HTTP 500')
 })
+
+test('中途取消：丟出 AbortError；已經取消的不送；逾時的訊息不變', async () => {
+  const hang = (path, { signal }) => new Promise((resolve, reject) => {
+    if (signal.aborted) reject(signal.reason)
+    signal.addEventListener('abort', () => reject(signal.reason))
+  })
+  const controller = new AbortController()
+  const request = fetchJson('/api/data', hang, 60000, controller.signal)
+  controller.abort()
+  await assert.rejects(request, { name: 'AbortError' })
+  await assert.rejects(fetchJson('/api/data', hang, 60000, controller.signal), { name: 'AbortError' })
+  const alive = setTimeout(() => {}, 5000) // AbortSignal.timeout 不會讓 node 等它
+  await assert.rejects(fetchJson('/api/data', hang, 20, new AbortController().signal), /沒有完成回應/)
+  clearTimeout(alive)
+})

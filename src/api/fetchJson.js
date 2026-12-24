@@ -14,10 +14,21 @@ export class BusyError extends Error {
   }
 }
 
-/** fetchImpl 預設是全域 fetch（測試時換成假的） */
-export async function fetchJson(path, fetchImpl = fetch, timeoutMs = DEFAULT_TIMEOUT_MS) {
+/** 任一個中斷就中斷，保留原因（AbortSignal.any 較舊的瀏覽器沒有） */
+function anySignal(signals) {
+  const controller = new AbortController()
+  for (const signal of signals) {
+    if (signal.aborted) controller.abort(signal.reason)
+    else signal.addEventListener('abort', () => controller.abort(signal.reason), { once: true })
+  }
+  return controller.signal
+}
+
+/** fetchImpl 預設是全域 fetch（測試時換成假的）；signal 用來中途取消，取消時丟出 AbortError */
+export async function fetchJson(path, fetchImpl = fetch, timeoutMs = DEFAULT_TIMEOUT_MS, signal) {
   try {
-    const response = await fetchImpl(path, { signal: AbortSignal.timeout(timeoutMs) })
+    const timeout = AbortSignal.timeout(timeoutMs)
+    const response = await fetchImpl(path, { signal: signal ? anySignal([signal, timeout]) : timeout })
     if (response.status === 429) {
       throw new BusyError()
     }

@@ -17,6 +17,7 @@
         <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" :disabled="refreshing" @click="loadOverview()">
           <i class="fa-solid fa-rotate me-1" :class="{ 'fa-spin': refreshing }"></i>重新讀取
         </button>
+        <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" title="換成新版面（會重新整理頁面）" @click="switchLayout('a')">試用新版</button>
       </div>
       <DeviceToolbar v-show="activeTab === 'overview'" v-model:filterText="filterText" v-model:onlyLowBattery="onlyLowBattery"
         v-model:errorFilter="errorFilter" :statusFilter="statusFilter" :statusCounts="statusCounts" :lowBatteryCount="lowBatteryCount"
@@ -103,6 +104,7 @@ import HistorySearchBar from '../../components/HistorySearchBar.vue'
 import HistoryTable from '../../components/HistoryTable.vue'
 import { getHistory, getWarningHistory } from '../../api/index.js'
 import { fetchOverview } from '../../api/overview.js'
+import { switchLayout } from '../../layout.js'
 import { errorText } from '../../api/fetchJson.js'
 import { taiwanFormat } from '../../assets/TaiwanTime.js'
 import { pickOnly } from '../../utils/errorFilter.js'
@@ -157,6 +159,8 @@ export default {
       historyFailed: false,
       errorLoading: false,
       errorFailed: false,
+      /** 這次查詢遇到伺服器忙碌 */
+      historyRefused: false,
       historyNotices: [],
     }
   },
@@ -204,6 +208,7 @@ export default {
     },
   },
   methods: {
+    switchLayout,
     switchTab(key) {
       this.activeTab = key
     },
@@ -272,7 +277,7 @@ export default {
       this.historyRows = []
       this.errorRows = []
       this.historyNotices = []
-      this.historyFailed = this.errorFailed = false
+      this.historyFailed = this.errorFailed = this.historyRefused = false
     },
     async searchHistory(filters) {
       this.resetHistory(filters.device)
@@ -284,6 +289,7 @@ export default {
         this.addNotice(historyLimitNotice(this.historyRows.length, filters.maxNum))
       } catch (error) {
         this.historyFailed = true
+        this.historyRefused = !!error.busy
         this.showError('查詢歷史資料', error)
       }
       this.historyLoading = false
@@ -294,6 +300,7 @@ export default {
           this.addNotice(warningLimitNotice(this.errorRows.length))
         } catch (error) {
           this.errorFailed = true
+          this.historyRefused ||= !!error.busy
           this.showError('查詢錯誤碼紀錄', error)
         }
       }
