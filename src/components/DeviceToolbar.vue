@@ -24,25 +24,41 @@
           <i class="fa-solid fa-battery-quarter me-1"></i>只看電池快用完
           <span class="badge rounded-pill ms-1 text-bg-dark">{{ lowBatteryCount }}</span>
         </button>
+        <ErrorFilter :modelValue="errorFilter" :devices="devices" :state="warningsState" @update:modelValue="$emit('update:errorFilter', $event)" />
       </div>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-1 small" v-if="filtered" role="status">
+      <span>顯示 {{ shownCount }} / {{ devices.length }} 台</span>
+      <button type="button" class="btn btn-sm btn-link p-0" @click="$emit('clear')">清除過濾</button>
+      <span class="text-danger" v-if="errorFilter.length && warningsState === 'failed'">錯誤資料讀取失敗，目前沒有依錯誤過濾；讀到後會恢復</span>
     </div>
   </div>
 </template>
 
 <script>
+import ErrorFilter from './ErrorFilter.vue'
 import { STATUS_FILTER_OPTIONS } from '../constants/connection.js'
 
-/** 設備總覽的過濾列（名稱、版本號、連線狀態、電池快用完） */
+/** 設備總覽的過濾列（名稱、版本號、連線狀態、電池快用完、1 小時內錯誤） */
 export default {
   name: 'DeviceToolbar',
+  components: { ErrorFilter },
   props: {
     filterText: { type: String, default: '' },
     statusFilter: { type: Object, required: true },
     statusCounts: { type: Object, required: true },
     onlyLowBattery: { type: Boolean, default: false },
     lowBatteryCount: { type: Number, default: 0 },
+    /** 全部的機台，與過濾後剩幾台 */
+    devices: { type: Array, required: true },
+    shownCount: { type: Number, required: true },
+    /** 有任何過濾條件 */
+    filtered: { type: Boolean, default: false },
+    errorFilter: { type: Array, required: true },
+    /** 錯誤資料的狀態，見 ErrorFilter */
+    warningsState: { type: String, required: true },
   },
-  emits: ['update:filterText', 'update:onlyLowBattery', 'toggle-status'],
+  emits: ['update:filterText', 'update:onlyLowBattery', 'update:errorFilter', 'toggle-status', 'clear'],
   data() {
     return { statusFilterOptions: STATUS_FILTER_OPTIONS }
   },
@@ -51,6 +67,7 @@ export default {
 
 <style>
 .device-toolbar {
+  position: relative;
   padding: 8px 0;
 }
 /* 名稱輸入框占滿剩餘寬度，快速過濾按鈕在右邊，太窄時換行 */

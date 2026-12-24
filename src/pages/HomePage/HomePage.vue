@@ -19,7 +19,8 @@
         </button>
       </div>
       <DeviceToolbar v-show="activeTab === 'overview'" v-model:filterText="filterText" v-model:onlyLowBattery="onlyLowBattery"
-        :statusFilter="statusFilter" :statusCounts="statusCounts" :lowBatteryCount="lowBatteryCount"
+        v-model:errorFilter="errorFilter" :statusFilter="statusFilter" :statusCounts="statusCounts" :lowBatteryCount="lowBatteryCount"
+        :devices="devices" :shownCount="visibleDevices.length" :filtered="filtered" :warningsState="warningsState" @clear="clearFilters"
         @toggle-status="key => statusFilter[key] = !statusFilter[key]" />
     </div>
   </div>
@@ -50,10 +51,17 @@
     </div>
     <div class="row g-2" v-else>
       <div class="col-12 col-lg-6 col-xl-4" v-for="item of visibleDevices" :key="item.device">
-        <DeviceCard :item="item" clickable @open="openDevice" />
+        <DeviceCard :item="item" clickable :errorFilter="warningsState === 'ready' ? errorFilter : undefined" @open="openDevice" @pick-error="pickError" />
       </div>
       <div class="col-12" v-if="!visibleDevices.length">
-        <div class="card"><div class="card-body text-center text-muted py-4">{{ devices.length ? '沒有符合條件的機台' : '沒有取得機台資料' }}</div></div>
+        <div class="card"><div class="card-body text-center text-muted py-4">
+          <template v-if="devices.length">
+            <div>共 {{ devices.length }} 台，沒有同時符合所有過濾條件的機台。每個條件單獨符合的台數：</div>
+            <div v-for="reason of filterReasons" :key="reason.label" :class="{ 'text-danger': !reason.count }">{{ reason.label }}：{{ reason.count }} 台</div>
+            <button type="button" class="btn btn-sm btn-outline-primary mt-2" @click="clearFilters">清除過濾</button>
+          </template>
+          <template v-else>沒有取得機台資料</template>
+        </div></div>
       </div>
     </div>
   </div>
@@ -97,11 +105,20 @@ import { getHistory, getWarningHistory } from '../../api/index.js'
 import { fetchOverview } from '../../api/overview.js'
 import { errorText } from '../../api/fetchJson.js'
 import { taiwanFormat } from '../../assets/TaiwanTime.js'
-import { buildDevices, countStatus, filterDevices } from '../../utils/overview.js'
+import { pickOnly } from '../../utils/errorFilter.js'
+import { buildDevices, countStatus, explainFilter, filterDevices, recentUploads } from '../../utils/overview.js'
 import { buildCsv, historyLimitNotice, warningLimitNotice } from '../../utils/history.js'
 
 const REFRESH_MS = 60 * 1000
 const clockText = taiwanFormat('%H:%M')
+
+/** 總覽的過濾條件，全部成立才顯示；errorFilter 是 1 小時內錯誤的選項（utils/errorFilter.js） */
+const noFilters = () => ({
+  filterText: '',
+  statusFilter: { online: true, stale: true, offline: true },
+  onlyLowBattery: false,
+  errorFilter: [],
+})
 
 export default {
   components: { DeviceCard, DeviceToolbar, HistoryCharts, HistorySearchBar, HistoryTable },
@@ -119,13 +136,15 @@ export default {
       info: {},
       last3: {},
       warnings: {},
+      /** 錯誤資料：'loading' 還沒讀到、'ready'、'failed' 最近一次讀取失敗（不能當成沒有錯誤，錯誤過濾暫停） */
+      warningsState: 'loading',
+      /** 讀取錯誤資料時最近有上傳的機台：不在錯誤資料裡就是沒有錯誤 */
+      recent: [],
       loadingCards: true,
       refreshing: false,
       refreshFailed: false,
       lastUpdated: null,
-      filterText: '',
-      statusFilter: { online: true, stale: true, offline: true },
-      onlyLowBattery: false,
+      ...noFilters(),
 
       /** 單一機器頁籤目前的機台；historyRequested＝已經替它送出查詢 */
       historyDevice: '',
@@ -143,13 +162,23 @@ export default {
   },
   computed: {
     devices() {
-      return buildDevices({ info: this.info, last3: this.last3, warnings: this.warnings }, this.now)
+      return buildDevices({ info: this.info, last3: this.last3, warnings: this.warnings, recent: this.recent }, this.now)
     },
     deviceList() {
       return this.devices.map(item => item.device)
     },
     visibleDevices() {
-      return filterDevices(this.devices, { text: this.filterText, status: this.statusFilter, onlyLowBattery: this.onlyLowBattery })
+      return filterDevices(this.devices, this.activeFilter)
+    },
+    activeFilter() {
+      return { text: this.filterText, status: this.statusFilter, onlyLowBattery: this.onlyLowBattery, errors: this.warningsState === 'ready' ? this.errorFilter : [] }
+    },
+    /** 每個有作用的條件單獨符合幾台 */
+    filterReasons() {
+      return explainFilter(this.devices, this.activeFilter)
+    },
+    filtered() {
+      return this.filterReasons.length > 0 || this.errorFilter.length > 0
     },
     statusCounts() {
       return countStatus(this.devices)
@@ -194,6 +223,12 @@ export default {
       this.resetHistory(device)
       this.historyRequested = false
     },
+    clearFilters() {
+      Object.assign(this, noFilters())
+    },
+    pickError(choice) {
+      this.errorFilter = pickOnly(this.errorFilter, choice)
+    },
     showError(what, error) {
       console.error(what, error)
       const message = errorText(what, error)
@@ -209,14 +244,19 @@ export default {
       this.refreshing = true
       if (!background) this.errorMessages = []
       let failed = false
-      await fetchOverview(({ key, what, value, error }) => {
+      let infoRead = false
+      await fetchOverview(({ key, what, value, at, error }) => {
         if (error) {
           failed = true
           if (background) console.error(what, error)
           else this.showError(what, error)
         } else {
           this[key] = value // key 是 info、last3、warnings
+          if (key === 'info') infoRead = true
+          // 機台資訊這次沒讀到時，舊資料不能用來判斷「沒有錯誤」
+          if (key === 'warnings') this.recent = infoRead ? recentUploads(this.info, at) : []
         }
+        if (key === 'warnings') this.warningsState = error ? 'failed' : 'ready'
         this.now = Date.now()
         this.loadingCards = false // 機台資訊讀到就先顯示卡片，不等另外兩份
       })

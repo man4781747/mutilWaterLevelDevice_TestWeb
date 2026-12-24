@@ -295,5 +295,14 @@ export function mergeFlags(flagLists) {
   return [...byKey.values()].sort((a, b) => a.order - b.order)
 }
 
+/**
+ * 過濾時歸成同一種錯誤的名稱：中文名稱相同就是同一種（新舊布局有的 key 不同）。
+ * 檢查點不分編號：編號只是異常重開時程式走到哪裡，分開列會變成很多種。
+ * 開機原因每一種是各自的位元、未知位元的意義各不相同，都分開列。
+ */
+export function errorGroupName(flag) {
+  return flag.key.startsWith('AbnormalResetCheckpoint_') ? '異常重開時的檢查點（不分編號）' : flag.label
+}
+
 // 給測試用：確認舊布局的 index 都對得到 LEGACY_BITS
 export const _internal = { LEGACY_BY_INDEX, V3_BY_INDEX, BORROWED_BITS }

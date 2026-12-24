@@ -31,8 +31,11 @@
       <div class="device-warning" v-if="item.warnings">
         <template v-if="item.warnings.length">
           <span class="small text-danger me-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>1 小時內錯誤</span>
-          <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle fw-medium text-wrap text-start"
-            v-for="flag of item.warnings" :key="flag.key" :title="flag.name">{{ flag.label }}</span>
+          <!-- 總覽的錯誤標籤是按鈕：用這種錯誤過濾，不會觸發點卡片 -->
+          <component :is="errorFilter ? 'button' : 'span'" :type="errorFilter ? 'button' : null" class="badge fw-medium text-wrap text-start"
+            :class="isPicked(flag) ? 'text-bg-danger border border-danger' : 'bg-danger-subtle text-danger-emphasis border border-danger-subtle'"
+            v-for="flag of item.warnings" :key="flag.key" :title="errorFilter ? `${flag.name}\n點一下${isPicked(flag) ? '取消' : '只看有這種錯誤的機台'}` : flag.name"
+            :aria-pressed="errorFilter ? isPicked(flag) : null" @click="pick($event, flag)">{{ flag.label }}</component>
         </template>
         <span class="small text-success" v-else><i class="fa-solid fa-circle-check me-1"></i>1 小時內沒有錯誤</span>
       </div>
@@ -82,6 +85,7 @@ import StatTile from './StatTile.vue'
 import { formatTaiwanDateTime } from '../assets/TaiwanTime.js'
 import { isTimeUntrusted, TIME_UNTRUSTED_LABEL, TIME_UNTRUSTED_TITLE } from '../constants/dataQuality.js'
 import { STAT_TYPES } from '../constants/signalLevels.js'
+import { errorChoiceOf } from '../utils/errorFilter.js'
 import { formatNumber } from '../utils/format.js'
 
 export default {
@@ -94,8 +98,10 @@ export default {
     clickable: { type: Boolean, default: false },
     /** 是否顯示最新 3 筆表格；單一機器頁籤下方另有資料表，所以不顯示 */
     showLatest: { type: Boolean, default: true },
+    /** 目前的錯誤過濾（utils/errorFilter.js）；有給時錯誤標籤可以點，點了發出 pick-error（選項字串） */
+    errorFilter: { type: Array, default: undefined },
   },
-  emits: ['open'],
+  emits: ['open', 'pick-error'],
   data() {
     return { statTypes: STAT_TYPES, untrustedLabel: TIME_UNTRUSTED_LABEL, untrustedTitle: TIME_UNTRUSTED_TITLE }
   },
@@ -103,6 +109,13 @@ export default {
     formatNumber,
     formatTaiwanDateTime,
     isTimeUntrusted,
+    isPicked(flag) {
+      return !!this.errorFilter?.includes(errorChoiceOf(flag))
+    },
+    pick(event, flag) {
+      if (this.clickable) event.stopPropagation() // 不能用來過濾時（錯誤資料讀取失敗）也不進單一機器
+      if (this.errorFilter) this.$emit('pick-error', errorChoiceOf(flag))
+    },
     open() {
       if (this.clickable) this.$emit('open', this.item.device)
     },

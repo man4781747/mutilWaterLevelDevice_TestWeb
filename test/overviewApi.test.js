@@ -35,3 +35,17 @@ test('其中一份失敗：其他份照常讀取，不重試', async () => {
   assert.deepEqual(results.map(r => r.error?.message), [undefined, 'HTTP 500', undefined])
   assert.equal(results[1].what, '讀取最新 3 筆資料')
 })
+
+test('回報伺服器時間（Date 標頭）；沒有時用瀏覽器時間', async () => {
+  const run = async headers => {
+    const times = []
+    await fetchOverview(({ at }) => times.push(at), async () => ({ status: 200, ok: true, headers, json: async () => [] }))
+    return times
+  }
+  const date = 'Sun, 20 Dec 2026 04:00:00 GMT'
+  assert.deepEqual(await run(new Headers({ Date: date })), Array(3).fill(Date.parse(date)))
+  const before = Date.now()
+  for (const headers of [new Headers(), new Headers({ Date: 'x' }), undefined]) {
+    for (const at of await run(headers)) assert.ok(at >= before && at <= Date.now())
+  }
+})

@@ -18,6 +18,7 @@
 - **請求依序送，避免觸發伺服器限流**（`src/api/overview.js`、`HomePage.vue` 的 `searchHistory()`），不要改成 `Promise.all`。
 - 沒有資料（`null`、−999）與時間不可信（`time_untrusted === true`，`null`／`false` 不標）的判斷只在 `src/constants/dataQuality.js`：機台卡片的電壓、訊號沒有資料顯示「無資料」；時間不可信的列在時間欄加「時間不可信」徽章，圖表上畫白底橘框的空心點（圖例一項、提示框多一行）。
 - 低電壓警示（B-17）的門檻與判斷只在 `src/constants/battery.js`：預設低於 9.2 V，可依機台覆寫；用 `/api/device_info` 的 `voltage`，沒有資料或不合理（低於 6 V，例如 0）不警示。機台卡片依連線狀態（`src/constants/connection.js`）分「電池快用完」（仍在上傳，黃底）與「電池可能已用完」（超過 3 小時沒連線，紅底）。電壓讀值未校正，門檻只供參考。
+- 用錯誤過濾機台（`src/utils/errorFilter.js`、`src/components/ErrorFilter.vue`）：資料只有 `/api/device_waring_in_onehour`，畫面要寫明是 1 小時內。同名的錯誤歸成一種（`errorCodes.js` 的 `errorGroupName()`，檢查點不分編號）。這個 API 不列出沒有錯誤的機台，所以不在結果裡時要再看最新連線時間：55 分鐘內有上傳才算「沒有錯誤」，其他是「沒有錯誤資料」（`overview.js` 的 `recentUploads()`）；讀取失敗時暫停過濾，不能當成沒有錯誤。
 - 測試：`npm test`（Node 內建 test runner，會跑 `test/` 底下全部的檔；含錯誤碼舊布局、歷史圖表與改版前結果相同的比對；圖表的標準答案 `test/fixtures/history-golden.json` 是改版前的程式算出來的，輸入是自編資料，不要用新程式重新產生）。
 - build：WSL 的 node 跑不了 `npm run build`（`node_modules` 是 Windows 裝的，rolldown（vite 8）只有 win32 原生模組），要從 Windows 跑（例如 `cmd.exe /c "npm run build"`）；`npm test` 在 WSL 可以跑。
 
@@ -42,7 +43,7 @@
 | 路徑 | 內容 |
 |---|---|
 | `src/api/` | API 呼叫、逾時、錯誤訊息 |
-| `src/utils/` | 純計算：`overview.js`（機台清單、過濾）、`chartModel.js`（圖表的點、斷線、X 範圍）、`history.js`（筆數上限提示、CSV）、`chartTooltip.js`（提示框）、`format.js` |
+| `src/utils/` | 純計算：`overview.js`（機台清單、過濾）、`errorFilter.js`（錯誤過濾的選項）、`chartModel.js`（圖表的點、斷線、X 範圍）、`history.js`（筆數上限提示、CSV）、`chartTooltip.js`（提示框）、`format.js` |
 | `src/constants/` | 門檻與對照表：連線狀態、訊號分級、低電壓、錯誤碼、資料品質 |
 | `src/components/` | 畫面元件 |
 
