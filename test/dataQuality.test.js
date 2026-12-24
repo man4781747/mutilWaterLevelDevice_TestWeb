@@ -1,7 +1,8 @@
 // src/constants/dataQuality.js 的測試（node 內建 test runner：npm test）
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { validNumber, isTimeUntrusted, seriesPoints, NO_DATA_TEXT, TIME_UNTRUSTED_LABEL } from '../src/constants/dataQuality.js'
+import fs from 'node:fs'
+import { hasPressure, PRESSURE_HINT, PRESSURE_NAME, PRESSURE_NOTE, validNumber, isTimeUntrusted, seriesPoints, NO_DATA_TEXT, TIME_UNTRUSTED_LABEL } from '../src/constants/dataQuality.js'
 
 // TaiwanTime.js 的 parseApiTime 會 import d3；這裡只需要 ISO 字串 → Date
 const parseTime = value => new Date(value)
@@ -57,4 +58,22 @@ test('seriesPoints：沒有旗標（Error Code 圖、舊資料）時沒有空心
 test('seriesPoints：字串 NaN 不畫', () => {
   const { points } = seriesPoints(['2026-12-15T01:00:00+00:00'], ['nan'], [true], parseTime)
   assert.deepEqual(points, [])
+})
+
+test('壓力欄位：名稱中性、附說明；有讀值（含 0）才需要說明', () => {
+  assert.equal(PRESSURE_NAME, '壓力式讀值')
+  assert.equal(PRESSURE_NOTE, '沒有設定校正參數時不是水位')
+  assert.equal(PRESSURE_HINT, '壓力式讀值：沒有設定校正參數時不是水位')
+  assert.equal(hasPressure([]), false)
+  assert.equal(hasPressure([{ distance_pressure: null }, { distance_pressure: -999 }, {}]), false)
+  assert.equal(hasPressure([{ distance_pressure: null }, { distance_pressure: 0 }]), true)
+})
+
+test('畫面的壓力名稱都用 PRESSURE_NAME，而且說明直接顯示', () => {
+  const read = path => fs.readFileSync(new URL('../src/components/' + path, import.meta.url), 'utf8')
+  for (const path of ['DeviceCard.vue', 'HistoryTable.vue']) assert.match(read(path), /\{\{ PRESSURE_NAME.*\}\} \(mm\)<\/th>/, path)
+  for (const path of ['DeviceCard.vue', 'HistoryTable.vue', 'HistoryCharts.vue']) {
+    assert.ok(read(path).includes('>{{ PRESSURE_HINT }}</'), path)
+    assert.doesNotMatch(read(path), /壓力式?(測距|水位)|壓力 \(mm\)|壓力式 \(mm\)/, path)
+  }
 })

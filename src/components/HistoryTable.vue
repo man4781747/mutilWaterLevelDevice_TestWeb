@@ -17,7 +17,7 @@
               <th scope="col" class="text-end">溫度 (攝氏)</th>
               <th scope="col" class="text-end">加速度x,y,z (g)</th>
               <th scope="col" class="text-end">與垂直線的夾角 (度)</th>
-              <th scope="col" class="text-end">壓力式測距 (mm)</th>
+              <th scope="col" class="text-end">{{ PRESSURE_NAME }} (mm)</th>
               <th scope="col" class="text-end">超聲波測距 (mm)</th>
               <th scope="col" class="text-end">雷達波測距 (mm)</th>
               <th scope="col" class="text-end">雷達波測速 (mm/s)</th>
@@ -50,6 +50,7 @@
           </tbody>
         </table>
       </div>
+      <div class="pressure-hint px-2" v-if="hasPressure(rows)">{{ PRESSURE_HINT }}</div>
       <div class="update-ing" v-show="loading">更新中</div>
     </div>
   </div>
@@ -57,7 +58,7 @@
 
 <script>
 import { formatTaiwanDateTime } from '../assets/TaiwanTime.js'
-import { isTimeUntrusted, TIME_UNTRUSTED_LABEL, TIME_UNTRUSTED_TITLE } from '../constants/dataQuality.js'
+import { hasPressure, isTimeUntrusted, PRESSURE_HINT, PRESSURE_NAME, TIME_UNTRUSTED_LABEL, TIME_UNTRUSTED_TITLE } from '../constants/dataQuality.js'
 import { formatNumber, planeToVertical } from '../utils/format.js'
 
 export default {
@@ -73,11 +74,13 @@ export default {
     return {
       /** 收合時只留標題列，整個表格摺起來 */
       collapsed: false,
+      PRESSURE_HINT,
+      PRESSURE_NAME,
       untrustedLabel: TIME_UNTRUSTED_LABEL,
       untrustedTitle: TIME_UNTRUSTED_TITLE,
     }
   },
-  methods: { formatNumber, formatTaiwanDateTime, isTimeUntrusted, planeToVertical },
+  methods: { formatNumber, formatTaiwanDateTime, hasPressure, isTimeUntrusted, planeToVertical },
 }
 </script>
 

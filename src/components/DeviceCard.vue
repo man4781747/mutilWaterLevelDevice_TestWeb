@@ -49,7 +49,7 @@
           <thead>
             <tr>
               <th scope="col">資料時間（台灣）</th>
-              <th scope="col" class="text-end">壓力 (mm)</th>
+              <th scope="col" class="text-end pressure-head">{{ PRESSURE_NAME.replace('式', '式\n') }} (mm)</th>
               <th scope="col" class="text-end">聲波 (mm)</th>
               <th scope="col" class="text-end">雷達測距 (mm)</th>
               <th scope="col" class="text-end">雷達測速 (mm/s)</th>
@@ -76,6 +76,7 @@
           </tbody>
         </table>
       </div>
+      <div class="pressure-hint" v-if="showLatest && hasPressure(item.last3)">{{ PRESSURE_HINT }}</div>
     </div>
   </div>
 </template>
@@ -83,7 +84,7 @@
 <script>
 import StatTile from './StatTile.vue'
 import { formatTaiwanDateTime } from '../assets/TaiwanTime.js'
-import { isTimeUntrusted, TIME_UNTRUSTED_LABEL, TIME_UNTRUSTED_TITLE } from '../constants/dataQuality.js'
+import { hasPressure, isTimeUntrusted, PRESSURE_HINT, PRESSURE_NAME, TIME_UNTRUSTED_LABEL, TIME_UNTRUSTED_TITLE } from '../constants/dataQuality.js'
 import { STAT_TYPES } from '../constants/signalLevels.js'
 import { errorChoiceOf } from '../utils/errorFilter.js'
 import { formatNumber } from '../utils/format.js'
@@ -103,11 +104,12 @@ export default {
   },
   emits: ['open', 'pick-error'],
   data() {
-    return { statTypes: STAT_TYPES, untrustedLabel: TIME_UNTRUSTED_LABEL, untrustedTitle: TIME_UNTRUSTED_TITLE }
+    return { PRESSURE_HINT, PRESSURE_NAME, statTypes: STAT_TYPES, untrustedLabel: TIME_UNTRUSTED_LABEL, untrustedTitle: TIME_UNTRUSTED_TITLE }
   },
   methods: {
     formatNumber,
     formatTaiwanDateTime,
+    hasPressure,
     isTimeUntrusted,
     isPicked(flag) {
       return !!this.errorFilter?.includes(errorChoiceOf(flag))
@@ -171,6 +173,16 @@ export default {
   grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
   gap: 8px;
   margin-bottom: 12px;
+}
+/* 名稱較長，固定在中間換行，才不會把這一欄撐寬、擠到其他欄 */
+.pressure-head {
+  white-space: pre-line;
+}
+/* 壓力欄位的說明（資料表也用） */
+.pressure-hint {
+  padding-top: 4px;
+  font-size: 0.75rem;
+  color: var(--bs-secondary-color);
 }
 /* 表頭底色用主題變數（不用 table-light），深色卡片時不會出現一條白色 */
 .device-table thead th {

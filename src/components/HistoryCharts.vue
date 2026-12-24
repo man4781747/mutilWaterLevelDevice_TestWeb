@@ -13,6 +13,7 @@
       <div class="card overflow-hidden">
         <div class="card-body p-0 position-relative">
           <div :ref="def.id" class="chart-box"></div>
+          <div class="chart-note" v-if="def.id === 'range' && hasPressure(rows)">{{ PRESSURE_HINT }}</div>
           <div class="chart-message" v-if="!loading && chartMessage(def.id)" :class="{ 'text-danger': failed }">{{ chartMessage(def.id) }}</div>
           <div class="update-ing" v-show="loading">更新中</div>
         </div>
@@ -31,7 +32,7 @@ import { CanvasRenderer } from 'echarts/renderers'
 import { LegacyGridContainLabel } from 'echarts/features'
 import 'echarts/theme/v5' // 註冊 'v5' 主題：ECharts 6 改了預設外觀，用它維持 5 的樣子
 import { taiwanFormat, formatTaiwanDateTime } from '../assets/TaiwanTime.js'
-import { TIME_UNTRUSTED_LABEL } from '../constants/dataQuality.js'
+import { hasPressure, PRESSURE_HINT, TIME_UNTRUSTED_LABEL } from '../constants/dataQuality.js'
 import { buildHistoryModel, CHART_DEFS } from '../utils/chartModel.js'
 import { errorTooltip, lineTooltip } from '../utils/chartTooltip.js'
 
@@ -92,7 +93,7 @@ export default {
     errorFailed: { type: Boolean, default: false },
   },
   data() {
-    return { chartDefs: CHART_DEFS }
+    return { chartDefs: CHART_DEFS, PRESSURE_HINT }
   },
   computed: {
     model() {
@@ -114,6 +115,7 @@ export default {
     },
   },
   methods: {
+    hasPressure,
     chartMessage(id) {
       if (this.failed) return '查詢失敗，沒有取得資料'
       return this.model.charts.find(chart => chart.id === id).times.length ? '' : '沒有資料'
@@ -370,6 +372,18 @@ export default {
 <style>
 .chart-box {
   height: 380px;
+}
+/* 圖例與繪圖區中間的空白處（renderChart 的 grid.top 以上） */
+.chart-note {
+  position: absolute;
+  top: 57px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 11px;
+  line-height: 14px;
+  color: #6c757d;
+  pointer-events: none;
 }
 .chart-message {
   position: absolute;

@@ -12,7 +12,9 @@ for (const [id, old] of Object.entries(expected.charts)) {
   test(`${id} 圖：點、斷線處、時間不可信的點與改版前相同`, () => {
     const chart = model.charts.find(c => c.id === id)
     const drawn = Object.fromEntries(chart.series.map(s => [s.name, s.type === 'scatter' ? s.points : s.linePoints]))
-    assert.deepEqual(drawn, old.series)
+    // 標準答案的序列名稱是改名前的
+    const series = Object.fromEntries(Object.entries(old.series).map(([name, points]) => [name === '壓力式 (mm)' ? '壓力式讀值 (mm)' : name, points]))
+    assert.deepEqual(drawn, series)
     assert.deepEqual(chart.series.map(s => s.untrustedPoints).filter(p => p.length), old.untrusted)
     assert.deepEqual(chart.gaps, old.gaps)
   })

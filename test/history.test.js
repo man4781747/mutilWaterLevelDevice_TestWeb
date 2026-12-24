@@ -1,6 +1,8 @@
 // src/utils/history.js 與 format.js
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import fs from 'node:fs'
 import { ALL_ROWS, buildCsv, historyLimitNotice, warningLimitNotice } from '../src/utils/history.js'
 import { formatNumber, planeToVertical } from '../src/utils/format.js'
 
@@ -55,4 +57,11 @@ test('CSV 公式防護：開頭是 = + - @ Tab CR 的文字加單引號（含只
   for (const text of ['MA-9001', 'M@-9000', '-']) assert.equal(firstCell(text), text)
   const line = buildCsv([{ device: 'MA-9001', data_time: 'x', created: 'x', voltage: -0.5, temperature: '-3.25', speed_radar: -25, roll: 100, pitch: 0 }]).split('\r\n')[1]
   assert.equal(line, 'MA-9001,-,,-0.5,-3.25,,,,100,0,-10,,,,-25,,,-')
+})
+
+test('CSV 整份不能變：欄名、順序、內容與換行逐位元組相同', () => {
+  const { rows } = JSON.parse(fs.readFileSync(new URL('./fixtures/history-golden.json', import.meta.url)))
+  const csv = buildCsv(rows)
+  assert.equal(csv.split('\r\n')[0].slice(1), 'device,data_time (UTC+8),time_untrusted,voltage (V),temperature (degC),acceleration_x (g),acceleration_y (g),acceleration_z (g),roll (deg),pitch (deg),plane_to_vertical (deg),distance_pressure (mm),distance_sound (mm),distance_radar (mm),speed_radar (mm/s),turbidity_ntu (NTU),turbidity_mg_l (mg/L),created (UTC+8)')
+  assert.equal(createHash('sha256').update(csv).digest('hex'), '36a2d2c9313d310aabc8ec998766576fba743b2d0ffdd35949ac4390e39b0284')
 })

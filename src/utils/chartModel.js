@@ -1,6 +1,6 @@
 // 歷史圖表的計算：把 API 的列整理成每張圖的點、斷線區間、X 範圍（純計算，畫圖在 components/HistoryCharts.vue）
 import { parseApiTime } from '../assets/TaiwanTime.js'
-import { isTimeUntrusted, seriesPoints, validNumber } from '../constants/dataQuality.js'
+import { isTimeUntrusted, PRESSURE_NAME, seriesPoints, validNumber } from '../constants/dataQuality.js'
 import { errorFlags } from '../constants/errorCodes.js'
 import { planeToVertical } from './format.js'
 
@@ -28,7 +28,7 @@ export const CHART_DEFS = [
   {
     id: 'range', title: '測距／上傳時差', yTitles: ['距離 (mm)', '時間差 (秒)'],
     series: [
-      { name: '壓力式 (mm)', value: field('distance_pressure') },
+      { name: `${PRESSURE_NAME} (mm)`, value: field('distance_pressure') },
       { name: '超聲波 (mm)', value: field('distance_sound') },
       { name: '雷達波 (mm)', value: field('distance_radar') },
       { name: '時間差 (秒)', value: uploadDelaySec, yAxis: 2, type: 'scatter', color: 'red' },

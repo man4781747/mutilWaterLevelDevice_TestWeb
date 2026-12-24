@@ -12,12 +12,23 @@ export const NO_DATA_TEXT = '無資料'
 export const TIME_UNTRUSTED_LABEL = '時間不可信'
 export const TIME_UNTRUSTED_TITLE = '機台回報這筆資料採樣時的時間不可信（例如時鐘未校正），資料時間可能不正確'
 
+// 壓力欄位（distance_pressure）的名稱與說明：不能寫成水位、水深或測距，API 分不出儀器有沒有設定校正參數。
+// 說明要直接看得到，不能只放在 title（手機沒有滑鼠停留）
+export const PRESSURE_NAME = '壓力式讀值'
+export const PRESSURE_NOTE = '沒有設定校正參數時不是水位'
+export const PRESSURE_HINT = `${PRESSURE_NAME}：${PRESSURE_NOTE}`
+
 /** 轉成數字；null、undefined、空字串、非數字、-999 都回傳 null */
 export function validNumber(value) {
   if (value == null || value === '') return null
   const n = Number(value)
   if (Number.isNaN(n) || n === MISSING_VALUE) return null
   return n
+}
+
+/** 有壓力讀值才需要顯示 PRESSURE_HINT */
+export function hasPressure(rows) {
+  return rows.some(row => validNumber(row.distance_pressure) != null)
 }
 
 /** 只有 time_untrusted 嚴格等於 true 才算時間不可信（null、false、沒有這欄都不算） */
