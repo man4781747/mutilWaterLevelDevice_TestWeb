@@ -27,7 +27,7 @@
           </thead>
           <tbody v-if="spaceAbove" aria-hidden="true"><tr><td colspan="12" class="p-0 border-0" :style="{ height: spaceAbove + 'px' }"></td></tr></tbody>
           <tbody ref="body">
-            <tr v-for="row of shownRows" :key="row.data_time">
+            <tr v-for="(row, i) of shownRows" :key="windowRange.start + i">
               <td class="fw-medium text-nowrap">{{ row.device }}</td>
               <td class="text-nowrap">
                 {{ formatTaiwanDateTime(row.data_time) }}

@@ -20,6 +20,7 @@ export function rowWindow(count, scrollTop, rowHeight) {
 /**
  * 表格元件的 mixin（元件要有 rows）。樣板：捲動容器 ref="wrap" @scroll="onTableScroll"、
  * 資料列的 tbody ref="body" 用 shownRows，前後各一個 tbody 放空白高度 spaceAbove、spaceBelow。
+ * 列的 key 用「在全部資料中的第幾列」（windowRange.start + i），不要用 data_time：同一時間可能有兩筆，key 重複時捲動後會殘留舊的列。
  */
 export const tableWindow = {
   data() {
