@@ -6,7 +6,7 @@
       <span class="mono">{{ rows.length }} 筆</span>
       <button type="button" class="a-btn small" :aria-expanded="!collapsed" @click="collapsed = !collapsed">{{ collapsed ? '展開' : '收合' }}</button>
     </header>
-    <div class="at-wrap" v-show="!collapsed">
+    <div ref="wrap" class="at-wrap" v-show="!collapsed" @scroll="onTableScroll">
       <table class="at-table">
           <thead>
             <tr>
@@ -24,8 +24,9 @@
               <th scope="col">RS485濁度 (mg/L)</th>
             </tr>
           </thead>
-          <tbody>
-            <tr v-for="row of rows" :key="row.data_time">
+          <tbody v-if="spaceAbove" class="at-space" aria-hidden="true"><tr><td colspan="12" :style="{ height: spaceAbove + 'px' }"></td></tr></tbody>
+          <tbody ref="body">
+            <tr v-for="row of shownRows" :key="row.data_time">
               <td>{{ row.device }}</td>
               <td>
                 {{ formatTaiwanDateTime(row.data_time) }}
@@ -47,6 +48,7 @@
               <td colspan="12" class="at-empty" :class="{ 'a-bad': failed }">{{ loading ? '查詢中' : failed ? '查詢失敗，沒有取得資料' : '沒有資料' }}</td>
             </tr>
           </tbody>
+          <tbody v-if="spaceBelow" class="at-space" aria-hidden="true"><tr><td colspan="12" :style="{ height: spaceBelow + 'px' }"></td></tr></tbody>
         </table>
       <div class="at-loading" v-show="loading" role="status">更新中</div>
     </div>
@@ -74,6 +76,7 @@ export default {
 .at-table td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--rule-soft); font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .at-table tbody tr:nth-child(even) td { background: rgba(235, 228, 214, .35); }
 .at-table tbody tr:hover td { background: var(--teal-soft); }
+.at-table .at-space td { padding: 0; border: 0; background: none; }
 .at-table th:nth-child(-n+2), .at-table td:nth-child(-n+2) { text-align: left; }
 .at-untrusted { margin-left: 6px; padding: 0 5px; border: 1px solid var(--amber); background: var(--amber-soft); color: #5c4108; font: 500 11px var(--sans); }
 .at-table td.at-empty { padding: 26px 8px; text-align: center; color: var(--mute); font-family: var(--sans); }

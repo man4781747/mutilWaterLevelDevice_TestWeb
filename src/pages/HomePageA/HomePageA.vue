@@ -135,7 +135,7 @@
 
     <section class="records">
       <h2 class="sec-title">歷史資料與明細</h2>
-      <ASearchBar ref="searchBar" :deviceList="deviceList" :loading="ownBusy" :canDownload="historyRows.length !== 0" @search="searchHistory" @download="downloadCsv" />
+      <ASearchBar ref="searchBar" :deviceList="deviceList" :loading="ownBusy" :now="now" :canDownload="historyRows.length !== 0" @search="searchHistory" @download="downloadCsv" />
       <template v-if="!historyMessage">
         <p v-for="notice of historyNotices" :key="notice" class="a-note limit">{{ notice }}</p>
         <AHistoryTable :rows="historyRows" :loading="historyLoading" :failed="historyFailed" />

@@ -7,7 +7,7 @@
       </button>
     </div>
     <div class="card-body p-0 position-relative" v-show="!collapsed">
-      <div class="history-table-wrap">
+      <div ref="wrap" class="history-table-wrap" @scroll="onTableScroll">
         <table class="table table-sm table-hover mb-0">
           <thead class="table-light">
             <tr>
@@ -25,8 +25,9 @@
               <th scope="col" class="text-end">RS485濁度 (mg/L)</th>
             </tr>
           </thead>
-          <tbody>
-            <tr v-for="row of rows" :key="row.data_time">
+          <tbody v-if="spaceAbove" aria-hidden="true"><tr><td colspan="12" class="p-0 border-0" :style="{ height: spaceAbove + 'px' }"></td></tr></tbody>
+          <tbody ref="body">
+            <tr v-for="row of shownRows" :key="row.data_time">
               <td class="fw-medium text-nowrap">{{ row.device }}</td>
               <td class="text-nowrap">
                 {{ formatTaiwanDateTime(row.data_time) }}
@@ -48,6 +49,7 @@
               <td colspan="12" class="text-center" :class="failed ? 'text-danger' : 'text-muted'">{{ loading ? '查詢中' : failed ? '查詢失敗，沒有取得資料' : '沒有資料' }}</td>
             </tr>
           </tbody>
+          <tbody v-if="spaceBelow" aria-hidden="true"><tr><td colspan="12" class="p-0 border-0" :style="{ height: spaceBelow + 'px' }"></td></tr></tbody>
         </table>
       </div>
       <div class="pressure-hint px-2" v-if="hasPressure(rows)">{{ PRESSURE_HINT }}</div>
@@ -60,9 +62,11 @@
 import { formatTaiwanDateTime } from '../assets/TaiwanTime.js'
 import { hasPressure, isTimeUntrusted, PRESSURE_HINT, PRESSURE_NAME, TIME_UNTRUSTED_LABEL, TIME_UNTRUSTED_TITLE } from '../constants/dataQuality.js'
 import { formatNumber, planeToVertical } from '../utils/format.js'
+import { tableWindow } from './tableWindow.js'
 
 export default {
   name: 'HistoryTable',
+  mixins: [tableWindow],
   props: {
     /** /api/data 的列，新的在前 */
     rows: { type: Array, required: true },

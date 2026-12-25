@@ -69,7 +69,7 @@
 
   <!-- 單一機器：搜尋列 → 該機台卡片（不含最新 3 筆）→ 資料表 → 圖表 -->
   <div class="container-fluid mt-2 mb-4" v-show="activeTab === 'device'">
-    <HistorySearchBar ref="searchBar" :deviceList="deviceList" :loading="historyBusy" :canDownload="historyRows.length !== 0"
+    <HistorySearchBar ref="searchBar" :deviceList="deviceList" :loading="historyBusy" :now="now" :canDownload="historyRows.length !== 0"
       @search="searchHistory" @download="downloadCsv" />
     <div class="mt-2" v-if="shownItem">
       <DeviceCard :item="shownItem" :showLatest="false" />
