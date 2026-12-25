@@ -83,11 +83,12 @@ export default {
       this.dates = dates
     },
     search() {
-      if (this.canSearch) this.$emit('search', { ...this.filters })
+      if (!this.canSearch) return
+      this.updateDates() // 電腦剛從睡眠醒來時，now 可能還沒更新
+      this.$emit('search', { ...this.filters })
     },
     /** 從外部指定機台（總覽點卡片時使用）並搜尋，日期與筆數沿用目前的設定；日期沒填、不能搜尋時回傳 false */
     searchDevice(device) {
-      this.updateDates() // 電腦剛從睡眠醒來時，now 可能還沒更新
       this.filters.device = device
       if (!this.canSearch) return false
       this.search()
